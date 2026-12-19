@@ -212,7 +212,7 @@ const EX = [
    phases:[{l:'Weights at shoulders',hold:.5,c:0},{l:'Press',to:'B',dur:1.1,e:1,c:1},{l:'Lock out',hold:.4,c:2},{l:'Lower · 2 s',to:'A',dur:2.2,c:3}],
    cues:['Dumbbells at ear height, forearms vertical. Ribs down.','Press up and slightly in.','Arms long overhead, biceps by your ears.','Lower under control to ear height.'],
    mn:'Arching the lower back', mf:'Leaning back turns it into an incline press and loads the spine. Squeeze glutes and keep ribs down.' },
- { id:'lateral', name:'Lateral raise', plan:'Push and Full Upper days · 4 × 12–20', mus:['Side delts'], hi:['delt'], prop:'db', axis:'x', view:'front',
+ { id:'lateral', name:'Lateral raise', plan:'Push and Full Upper days · 4 × 12–20', mus:['Side delts'], hi:['delt'], prop:'db', axis:'z', view:'front',
    A:{shAbd:12,ez:8,shFlex:8,lean:4},
    B:{shAbd:86,ez:10,shFlex:12,lean:4},
    fA:{lean:8}, fB:{shAbd:108,lean:-14}, faultAt:['shL','shR'], angles:['arm'],
@@ -251,13 +251,14 @@ const scene=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(34,1,.1,50);
 cam.position.set(3.4,1.2,.4);
 const ctl=new OrbitControls(cam,renderer.domElement);
-ctl.target.set(0,.9,0);ctl.enableDamping=true;ctl.enablePan=false;ctl.minDistance=2;ctl.maxDistance=6.5;ctl.maxPolarAngle=1.62;
+ctl.target.set(0,.98,0);ctl.enableDamping=true;ctl.enablePan=false;ctl.minDistance=2;ctl.maxDistance=6.5;ctl.maxPolarAngle=1.62;
 
 scene.add(new THREE.HemisphereLight(0xffffff,0x1a1a20,.9));
-const key=new THREE.DirectionalLight(0xfff1dd,2.4);key.position.set(2.5,4.5,3);key.castShadow=true;
+const key=new THREE.DirectionalLight(0xfff6ec,2.1);key.position.set(2.5,4.5,3);key.castShadow=true;
 key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-2,right:2,top:2.5,bottom:-1,near:1,far:12});key.shadow.bias=-.0005;scene.add(key);
 const rim=new THREE.DirectionalLight(0xF2B33D,2.6);rim.position.set(-3,2.5,-3);scene.add(rim);
-const fill=new THREE.DirectionalLight(0x5BC8F5,.7);fill.position.set(3,1,-2);scene.add(fill);
+const fill=new THREE.DirectionalLight(0x5BC8F5,.6);fill.position.set(3,1,-2);scene.add(fill);
+const camFill=new THREE.PointLight(0xfff6ee,.6,0,0);cam.add(camFill);camFill.position.set(.3,.4,0);scene.add(cam);
 
 const fade=document.createElement('canvas');fade.width=fade.height=128;{const g=fade.getContext('2d'),r=g.createRadialGradient(64,64,10,64,64,64);r.addColorStop(0,'#fff');r.addColorStop(.7,'#888');r.addColorStop(1,'#000');g.fillStyle=r;g.fillRect(0,0,128,128);}
 const floor=new THREE.Mesh(new THREE.CircleGeometry(2.2,64),new THREE.MeshStandardMaterial({color:0x17171c,roughness:.9,transparent:true,alphaMap:new THREE.CanvasTexture(fade)}));
@@ -287,7 +288,8 @@ function makeRig(R){
   d.Neck=J(d.Spine2,P('Neck').sub(R.Spine2));d.Head=J(d.Neck,P('Head').sub(R.Neck));d.HeadTop_End=J(d.Head,P('HeadTop_End').sub(R.Head));
   for(const S of['Left','Right']){
     const len=(a,b)=>R[S+a].distanceTo(R[S+b]);
-    d[S+'Arm']=J(d.Spine2,P(S+'Arm').sub(R.Spine2));
+    d[S+'Shoulder']=J(d.Spine2,P(S+'Shoulder').sub(R.Spine2));
+    d[S+'Arm']=J(d[S+'Shoulder'],P(S+'Arm').sub(R[S+'Shoulder']));
     d[S+'ForeArm']=J(d[S+'Arm'],new THREE.Vector3(0,-len('Arm','ForeArm'),0));
     d[S+'Hand']=J(d[S+'ForeArm'],new THREE.Vector3(0,-len('ForeArm','Hand'),0));
     const hl=len('Hand','HandMiddle1');d[S+'HandMiddle1']=J(d[S+'Hand'],new THREE.Vector3(0,-hl,0));d[S+'Palm']=J(d[S+'Hand'],new THREE.Vector3(0,-hl*.75,0));
@@ -297,16 +299,18 @@ function makeRig(R){
     d[S+'ToeBase']=J(d[S+'Foot'],P(S+'ToeBase').sub(R[S+'Foot']));
   }
   const k={root,spineLow:d.Spine,spineUp:d.Spine2,neck:d.Neck,head:d.Head,d,ankleY:R.LeftFoot.y};
-  for(const [S,x] of[['Left','L'],['Right','R']])Object.assign(k,{['hip'+x]:d[S+'UpLeg'],['knee'+x]:d[S+'Leg'],['ankle'+x]:d[S+'Foot'],['sh'+x]:d[S+'Arm'],['el'+x]:d[S+'ForeArm'],['hand'+x]:d[S+'Palm']});
+  for(const [S,x] of[['Left','L'],['Right','R']])Object.assign(k,{['cl'+x]:d[S+'Shoulder'],['hip'+x]:d[S+'UpLeg'],['knee'+x]:d[S+'Leg'],['ankle'+x]:d[S+'Foot'],['sh'+x]:d[S+'Arm'],['el'+x]:d[S+'ForeArm'],['hand'+x]:d[S+'Palm']});
   return k;
 }
 const CHAIN=[['Spine','Spine1'],['Spine1','Spine2'],['Spine2','Neck'],['Neck','Head'],['Head','HeadTop_End']];
-for(const S of['Left','Right'])CHAIN.push([S+'UpLeg',S+'Leg'],[S+'Leg',S+'Foot'],[S+'Foot',S+'ToeBase'],[S+'Arm',S+'ForeArm'],[S+'ForeArm',S+'Hand'],[S+'Hand',S+'HandMiddle1']);
+for(const S of['Left','Right'])CHAIN.push([S+'Shoulder',S+'Arm'],[S+'UpLeg',S+'Leg'],[S+'Leg',S+'Foot'],[S+'Foot',S+'ToeBase'],[S+'Arm',S+'ForeArm'],[S+'ForeArm',S+'Hand'],[S+'Hand',S+'HandMiddle1']);
 const FINGERS=['Index','Middle','Ring','Pinky'];
+const q1=new THREE.Quaternion(),q2=new THREE.Quaternion();
+function rotW(b,axis,ang){b.getWorldQuaternion(q1);q2.setFromAxisAngle(axis,ang);q1.premultiply(q2);b.parent.getWorldQuaternion(q2).invert();b.quaternion.copy(q2.multiply(q1));b.updateMatrixWorld(true);}
 function makeBody(gltf,ghost){
   const sc=SkeletonUtils.clone(gltf.scene);/* always a fresh, unposed copy */const bones={};let skel;
   sc.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isMesh){o.frustumCulled=false;o.castShadow=!ghost;o.receiveShadow=!ghost;
-    if(ghost){o.material=ghostMat;o.renderOrder=5;}else{for(const m of[].concat(o.material))heatMat(m);}if(o.isSkinnedMesh)skel=o.skeleton;}});
+    if(ghost){o.material=ghostMat;o.renderOrder=5;}else{for(const m of[].concat(o.material)){if(/^Skin/.test(m.name))heatMat(m);if(/Hair|Eyebrows|Eyelashes/.test(m.name)){m.alphaToCoverage=true;m.alphaTest=Math.max(m.alphaTest,.35);m.needsUpdate=true;}}}if(o.isSkinnedMesh)skel=o.skeleton;}});
   scene.add(sc);sc.updateMatrixWorld(true);
   const R={};for(const n in bones)R[n]=bones[n].getWorldPosition(new THREE.Vector3());
   const rest={};for(const n in bones)rest[n]=bones[n].quaternion.clone();
@@ -322,9 +326,15 @@ function retarget(body,rig,grip){
     d[a].getWorldPosition(vc);d[b].getWorldPosition(vd);vd.sub(vc).normalize();
     qa.setFromUnitVectors(vb,vd);A.getWorldQuaternion(qb);qb.premultiply(qa);
     A.parent.getWorldQuaternion(qa).invert();A.quaternion.copy(qa.multiply(qb));A.updateMatrixWorld(true);}
-  // close the fingers around the handle
-  for(const S of['Left','Right'])for(const f of FINGERS)for(const i of[1,2,3]){const b=bones[`${S}Hand${f}${i}`];if(b)b.rotateX(grip*(i===1?1.1:1.25));}
-  for(const S of['Left','Right'])for(const i of[1,2]){const b=bones[`${S}HandThumb${i+1}`];if(b)b.rotateZ((S==='Left'?-1:1)*grip*.5);}
+  // close the fingers around the handle: curl about the knuckle line, toward the palm (the thumb's side)
+  for(const S of['Left','Right']){const W=(n,v)=>bones[S+n].getWorldPosition(v);
+    const a=W('HandIndex1',new THREE.Vector3()).sub(W('HandPinky1',vc)).normalize();
+    const dir=W('HandMiddle1',new THREE.Vector3()).sub(W('Hand',vd));
+    const palm=W('HandThumb4',new THREE.Vector3()).sub(W('Hand',vc));
+    const sg=Math.sign(new THREE.Vector3().crossVectors(a,dir).dot(palm))||1;
+    for(const f of FINGERS)for(const [i,ang] of[[1,1.15],[2,1.35],[3,.95]]){const b=bones[`${S}Hand${f}${i}`];if(b)rotW(b,a,sg*grip*ang);}
+    const n=dir.normalize();for(const [i,ang] of[[2,.55],[3,.5]]){const b=bones[`${S}HandThumb${i}`];if(b)rotW(b,a,sg*grip*ang*.6),rotW(b,n,-sg*grip*.25);}
+  }
 }
 let sk,ghost,body,gbody,sex='male',ready=false;
 async function useSex(x){
@@ -377,7 +387,8 @@ function apply(p,ex,k0=sk){
     k0['hip'+k].rotation.set(-h*D,s*p.toeOut*D,(s*p.hipAbd-s*p.valgus)*D);
     k0['knee'+k].rotation.set(kn*D,0,s*p.valgus*1.25*D);
     k0['ankle'+k].rotation.set((h-kn+p['foot'+k])*D,0,0);
-    k0['sh'+k].rotation.set(-(p['shFlex'+k]+p.hang*(p.lean+p.round))*D,0,s*p['shAbd'+k]*D);
+    const cl=Math.max(0,p['shAbd'+k]-45)*.28+Math.max(0,p['shFlex'+k]-90)*.2;if(k0['cl'+k])k0['cl'+k].rotation.set(0,0,s*cl*D);
+    k0['sh'+k].rotation.set(-(p['shFlex'+k]+p.hang*(p.lean+p.round))*D,0,s*(p['shAbd'+k]-(k0['cl'+k]?cl:0))*D);
     k0['el'+k].rotation.set(-p['elbow'+k]*D,0,s*p['ez'+k]*D);
   }
   root.updateMatrixWorld(true);
@@ -390,7 +401,7 @@ function apply(p,ex,k0=sk){
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let ex=EX[0],t=0,pi=-1,reps=0,playing=!reduce.matches,slow=false,fault=false,showPath=true,soundOn=false,glow=0,camTween=null,viewI=0;
 let blendFrom=null,blendT=1,lastPose=norm(ex.A);
-const VIEWS={front:[0,1.25,4.1],side:[4.1,1.25,.3],'3/4':[2.95,1.6,2.95]},VN=['side','front','3/4'];
+const VIEWS={front:[0,1.3,4.5],side:[4.4,1.3,.3],'3/4':[3.15,1.65,3.15]},VN=['side','front','3/4'];
 function poses(){return{A:norm({...ex.A,...(fault?ex.fA:{})}),B:norm({...ex.B,...(fault?ex.fB:{})})};}
 const total=()=>ex.phases.reduce((s,p)=>s+(p.dur??p.hold),0);
 

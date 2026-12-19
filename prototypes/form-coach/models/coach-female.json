@@ -41,6 +41,7 @@
    "armslegs/upperleg-fat": -0.3,
    "armslegs/lowerleg-muscle": 0.5,
    "buttocks/buttocks-volume": 0.35
-  }
+  },
+  "attractiveness": 0.85
  }
 }

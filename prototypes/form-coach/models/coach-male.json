@@ -18,7 +18,7 @@
   "bottom": "resort_shorts",
   "shoes": "sneakers",
   "hair": "short02",
-  "facialHair": "stubble",
+  "facialHair": "none",
   "garmentStyles": {
    "resort_shorts": {
     "color": "#1E1E24"
@@ -32,8 +32,8 @@
   "jacket": "none",
   "accessories": [],
   "modifiers": {
-   "torso/torso-vshape": 0.9,
-   "torso/torso-muscle-dorsi": 1,
+   "torso/torso-vshape": 0.6,
+   "torso/torso-muscle-dorsi": 0.5,
    "torso/torso-muscle-pectoral": 0.9,
    "torso/torso-scale-horiz": 0.25,
    "armslegs/upperarm-shoulder-muscle": 1,
@@ -48,9 +48,10 @@
    "armslegs/lowerleg-muscle": 0.8,
    "armslegs/lowerleg-fat": -0.5,
    "stomach/stomach-tone": 1,
-   "neck/neck-scale-horiz": 0.4,
-   "neck/neck-scale-depth": 0.3,
+   "neck/neck-scale-horiz": 0.12,
+   "neck/neck-scale-depth": 0.1,
    "hip/hip-scale-horiz": -0.15
-  }
+  },
+  "attractiveness": 0.85
  }
 }
