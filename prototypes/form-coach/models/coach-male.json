@@ -1,0 +1,35 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "preset": "Athletic man",
+ "params": {
+  "name": "coach-male",
+  "gender": 1,
+  "age": 0.5,
+  "muscle": 1,
+  "weight": 0.55,
+  "height": 0.55,
+  "proportions": 1,
+  "asian": 0.45,
+  "caucasian": 0.45,
+  "african": 0.1,
+  "top": "none",
+  "bottom": "resort_shorts",
+  "shoes": "sneakers",
+  "hair": "short02",
+  "facialHair": "stubble",
+  "garmentStyles": {
+   "resort_shorts": {
+    "color": "#1E1E24"
+   }
+  },
+  "detail": "medium",
+  "rig": "game",
+  "restPose": "A",
+  "animations": false,
+  "outfit": "none",
+  "jacket": "none",
+  "accessories": []
+ }
+}

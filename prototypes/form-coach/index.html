@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FORGE form coach</title>
-<meta name="claude:search" content="An interactive 3D form coach: a gold-and-graphite avatar demonstrates correct exercise technique for squats, Romanian deadlifts, shoulder presses, lateral raises, curls, rows and lunges. Viewers switch exercises, orbit the camera, slow it down and flip to the common mistake to see what goes wrong. Below it, a short list of the libraries and data sources planned for the fitness app's exercise animations.">
+<meta name="claude:search" content="An interactive 3D form coach: a realistic male or female human coach demonstrates correct exercise technique for squats, Romanian deadlifts, shoulder presses, lateral raises, curls, rows and lunges. Viewers switch exercises, orbit the camera, slow it down and flip to the common mistake to see what goes wrong. Below it, a short list of the libraries and data sources planned for the fitness app's exercise animations.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -94,7 +94,6 @@ footer{padding:28px 0 48px;color:#8E8C95;font-size:13px}
 <span>Coach</span>
 <button class="seg" id="male" aria-pressed="true">Male</button>
 <button class="seg" id="female" aria-pressed="false">Female</button>
-<span>Skin</span><span id="skins" class="skins"></span>
 </div>
 <div class="main">
 <div class="stage" id="stage">
@@ -133,7 +132,7 @@ footer{padding:28px 0 48px;color:#8E8C95;font-size:13px}
 
 <section>
 <h2>How this grows into the app</h2>
-<p>This demo sculpts its male and female coaches in code, with keyframed joint angles, so it needs no model files. The app version keeps the same player and swaps in a rigged avatar with captured motion.</p>
+<p>The coaches are realistic, rigged human bodies built from public-domain (CC0) MakeHuman data with the ara3d exporter, about 1.5 MB each. Keyframed joint angles drive an invisible skeleton, and each frame the body's bones are aimed to match it, so one set of exercise data plays on any body. The app version adds captured motion for more natural movement.</p>
 <div class="flow">
 <div><b>Capture</b>Film a trainer doing each lift once, or use free mocap clips.</div>
 <div><b>Convert</b>Turn the video into a skeleton with MediaPipe Pose, then clean it up in Blender.</div>
@@ -148,13 +147,15 @@ footer{padding:28px 0 48px;color:#8E8C95;font-size:13px}
 <p>Checked against the npm registry on 19 Dec 2026. Green is safe to ship in a commercial app; amber needs care; red should be avoided.</p>
 <div class="lib" id="lib"></div>
 </section>
-<footer>Prototype for the FORGE fitness PWA. The joint angles and tempos are demonstration values, not medical advice.</footer>
+<footer>Prototype for the FORGE fitness PWA. Coach bodies: MakeHuman (CC0), built with ara3d. The joint angles and tempos are demonstration values, not medical advice.</footer>
 </div>
 
 <script>
 {
 const libs=[
 ['three.js','MIT','ok','3D engine that draws the avatar, lighting and shadows. Used in this demo (v0.187).'],
+['ara3d + MakeHuman','MIT code, CC0 bodies','ok','Builds the realistic rigged male and female coaches (Mixamo bone names, fingers). Used in this demo. Body shape, age, ethnicity, hair and sportswear are all settings, so the app can make a coach that looks like each user.'],
+['glTF Transform','MIT','ok','Shrinks each model from about 7 MB to 1.5 MB (WebP textures, meshopt compression). Used in this demo.'],
 ['@pixiv/three-vrm','MIT','ok','Loads VRM humanoid avatars. Users can design their own for free in VRoid Studio, so a kid, a woman or a man each sees a coach like them.'],
 ['@mediapipe/tasks-vision','Apache-2.0','ok','Pose Landmarker: 33 body points from the phone camera in real time. Powers live rep counting and form checks, and turns trainer videos into motion.'],
 ['free-exercise-db','Public domain','ok','887 exercises with steps, muscles, equipment and photos (JSON). Seeds the exercise library.'],
@@ -171,6 +172,9 @@ setTimeout(()=>{const l=document.getElementById('load');if(l&&!window.__coachRea
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const D = Math.PI / 180, $ = (i) => document.getElementById(i);
 const GOLD = new THREE.Color(0xF2B33D);
@@ -244,7 +248,7 @@ const scene=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(34,1,.1,50);
 cam.position.set(3.4,1.2,.4);
 const ctl=new OrbitControls(cam,renderer.domElement);
-ctl.target.set(0,.82,0);ctl.enableDamping=true;ctl.enablePan=false;ctl.minDistance=2;ctl.maxDistance=6.5;ctl.maxPolarAngle=1.62;
+ctl.target.set(0,.9,0);ctl.enableDamping=true;ctl.enablePan=false;ctl.minDistance=2;ctl.maxDistance=6.5;ctl.maxPolarAngle=1.62;
 
 scene.add(new THREE.HemisphereLight(0xffffff,0x1a1a20,.9));
 const key=new THREE.DirectionalLight(0xfff1dd,2.4);key.position.set(2.5,4.5,3);key.castShadow=true;
@@ -259,103 +263,76 @@ const ring=new THREE.Mesh(new THREE.RingGeometry(1.15,1.17,96),new THREE.MeshBas
 ring.rotation.x=-Math.PI/2;ring.position.y=.002;scene.add(ring);
 
 // ---------- avatar ----------
-let mats={};
-const ghostMat=new THREE.MeshStandardMaterial({color:0xF2B33D,emissive:0xF2B33D,emissiveIntensity:.5,transparent:true,opacity:.2,depthWrite:false});
-const J=(parent,x,y,z)=>{const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);return g;};
-// Body shapes: lathe profiles [position along the bone 0..1, radius in metres]
-const BODY={
- male:{sh:.2,hipW:.095,thigh:[[0,.088],[.18,.093],[.5,.08],[.85,.06],[1,.054]],calf:[[0,.05],[.22,.064],[.5,.052],[.85,.036],[1,.034]],
-  uarm:[[0,.056],[.3,.058],[.65,.05],[1,.04]],farm:[[0,.042],[.22,.047],[.7,.033],[1,.027]],
-  abd:[[0,.15],[.4,.138],[.75,.142],[1,.155]],chest:[[0,.155],[.3,.172],[.62,.19],[.82,.19],[.94,.14],[1,.07]],depth:.6,
-  pelvis:[.158,.105,.1],glute:.078,delt:.066,neck:.056,hair:0x2a1d14,short:0x202027,stripe:0xF2B33D},
- female:{sh:.178,hipW:.1,thigh:[[0,.094],[.2,.088],[.5,.072],[.85,.053],[1,.048]],calf:[[0,.046],[.22,.056],[.5,.045],[.85,.032],[1,.03]],
-  uarm:[[0,.046],[.3,.045],[.65,.039],[1,.033]],farm:[[0,.035],[.22,.038],[.7,.028],[1,.023]],
-  abd:[[0,.172],[.35,.148],[.75,.122],[1,.13]],chest:[[0,.13],[.3,.14],[.62,.152],[.82,.15],[.94,.115],[1,.06]],depth:.62,
-  pelvis:[.178,.115,.108],glute:.09,delt:.054,neck:.046,hair:0x3b2416,short:0x202027,stripe:0xF2B33D}
-};
-const SKINS=['#EBC2A2','#D39A73','#A86E48','#6E4329'];
-let avatarOpts={sex:'male',skin:SKINS[1]};
-function lathe(prof,len,dir,grow=0,t0=0,t1=1){
-  const pts=prof.filter(([t])=>t>=t0&&t<=t1).map(([t,r])=>new THREE.Vector2(r+grow,dir*t*len));
-  if(!pts.length||pts[0].y!==dir*t0*len)pts.unshift(new THREE.Vector2(rAt(prof,t0)+grow,dir*t0*len));
-  if(pts.at(-1).y!==dir*t1*len)pts.push(new THREE.Vector2(rAt(prof,t1)+grow,dir*t1*len));
-  if(t0===0)pts.unshift(new THREE.Vector2(.001,dir*(-.15*pts[0].x)));
-  if(t1===1)pts.push(new THREE.Vector2(.001,dir*(t1*len+.5*pts.at(-1).x)));
-  if(dir<0)pts.reverse();
-  return new THREE.LatheGeometry(pts,40);
-}
-function rAt(prof,t){for(let i=1;i<prof.length;i++)if(t<=prof[i][0]){const[a,ra]=prof[i-1],[b,rb]=prof[i];return ra+(rb-ra)*(t-a)/(b-a);}return prof.at(-1)[1];}
-function makeAvatar(ghost,o=avatarOpts){
-  const B=BODY[o.sex],F=o.sex==='female';
-  const skinMat=(g)=>{if(ghost)return ghostMat;const m=new THREE.MeshPhysicalMaterial({color:o.skin,roughness:.58,metalness:0,sheen:.35,sheenRoughness:.7,sheenColor:new THREE.Color(0xffd9c0)});(mats[g]??=[]).push(m);return m;};
-  const cloth=(c,g)=>{if(ghost)return ghostMat;const m=new THREE.MeshStandardMaterial({color:c,roughness:.8});if(g)(mats[g]??=[]).push(m);return m;};
-  const add=(parent,geo,m,pos,scale,rot)=>{const x=new THREE.Mesh(geo,m);if(pos)x.position.set(...pos);if(scale)x.scale.set(...scale);if(rot)x.rotation.set(...rot);x.castShadow=!ghost;if(ghost)x.renderOrder=5;parent.add(x);return x;};
-  const sph=(r)=>new THREE.SphereGeometry(r,32,20);
-  const root=new THREE.Group();scene.add(root);
-  // pelvis, glutes, shorts
-  add(root,sph(1),skinMat('glute'),[0,-.01,0],B.pelvis);
-  for(const s of[1,-1])add(root,sph(B.glute),skinMat('glute'),[s*.068,-.045,-.05],[1,1.05,.95]);
-  const shorts=cloth(B.short,'glute');
-  add(root,sph(1),shorts,[0,-.015,-.004],[B.pelvis[0]+.012,B.pelvis[1]+.012,B.pelvis[2]+.014]);
-  for(const s of[1,-1])add(root,sph(B.glute+.01),shorts,[s*.068,-.045,-.05],[1,1.05,.95]);
-  const spineLow=J(root,0,.02,0);
-  add(spineLow,lathe(B.abd,.22,1),skinMat('core'),[0,0,0],[1,1,B.depth]);
-  if(!F)for(const y of[.06,.115,.17])for(const s of[1,-1])add(spineLow,sph(.027),skinMat('core'),[s*.03,y,B.abd[1][1]*B.depth-.012],[1,.8,.38]);
-  const spineUp=J(spineLow,0,.22,0);
-  add(spineUp,lathe(B.chest,.3,1),skinMat('back'),[0,0,0],[1,1,B.depth+.02]);
-  if(F){const bra=cloth(0x1d1d24);add(spineUp,lathe(B.chest,.3,1,.006,.28,.7),bra,[0,0,0],[1,1,B.depth+.025]);
-    for(const s of[1,-1])add(spineUp,sph(.058),bra,[s*.066,.15,.07],[1,.92,.82]);}
-  else{for(const s of[1,-1])add(spineUp,sph(.088),skinMat('back'),[s*.072,.19,.06],[1,.62,.5]);
-    add(spineUp,sph(.085),skinMat('back'),[0,.27,-.025],[1.5,.55,.75]);
-    for(const s of[1,-1])add(spineUp,sph(.09),skinMat('back'),[s*.1,.17,-.045],[.8,1.3,.45]);}
-  const neck=J(spineUp,0,.29,0);
-  add(neck,new THREE.CylinderGeometry(B.neck*.92,B.neck,.11,24),skinMat('skin'),[0,.04,0]);
-  const head=J(neck,0,.09,0);
-  const hm=skinMat('skin');
-  add(head,sph(.1),hm,[0,.1,0],F?[.82,1.08,.95]:[.86,1.08,.98]);
-  add(head,sph(.075),hm,[0,.055,.02],F?[.9,.85,1]:[1.02,.9,1.05]);
-  add(head,new THREE.ConeGeometry(.016,.04,12),hm,[0,.095,.1],null,[Math.PI/2.4,0,0]);
-  for(const s of[1,-1]){add(head,sph(.022),hm,[s*.085,.1,0],[.45,1,.8]);
-    if(!ghost){add(head,sph(.011),new THREE.MeshStandardMaterial({color:0x1a120d,roughness:.3}),[s*.032,.125,.083]);
-      add(head,new THREE.BoxGeometry(.03,.006,.01),cloth(B.hair),[s*.033,.145,.088],null,[0,0,-s*.08]);}}
-  const hair=cloth(B.hair);
-  add(head,sph(.106),hair,[0,.118,-.006],F?[.86,1.02,1]:[.88,.92,1],null).geometry=new THREE.SphereGeometry(1,32,16,0,Math.PI*2,0,Math.PI*.55);
-  {const c=head.children.at(-1);c.scale.set(F?.092:.094,F?.112:.104,F?.106:.105);c.rotation.x=-.62;c.position.set(0,.112,-.012);}
-  if(F){add(head,new THREE.CapsuleGeometry(.028,.16,8,16),hair,[0,.04,-.11],null,[.35,0,0]);add(head,sph(.03),hair,[0,.14,-.1]);}
-  const sk={root,spineLow,spineUp,neck,head};
-  const shoe=cloth(0xF4F1EA),sole=cloth(0x1a1a1f);
-  for(const [s,k] of [[1,'L'],[-1,'R']]){
-    const hip=J(root,s*B.hipW,0,0);
-    add(hip,lathe(B.thigh,.45,-1),skinMat('thigh'));
-    add(hip,lathe(B.thigh,.45,-1,.008,0,F?.16:.3),cloth(B.short,'glute'));
-    if(!ghost)add(hip,lathe(B.thigh,.45,-1,.0095,F?.13:.27,F?.16:.3),cloth(B.stripe));
-    const knee=J(hip,0,-.45,0);add(knee,sph(rAt(B.thigh,1)*.98),skinMat('thigh'),[0,0,.006]);
-    add(knee,lathe(B.calf,.43,-1),skinMat('calf'),[0,0,-.006],[1,1,1.08]);
-    const ankle=J(knee,0,-.43,0);
-    add(ankle,new THREE.CapsuleGeometry(.043,.15,8,16),shoe,[0,-.042,.06],[.9,.85,1],[Math.PI/2,0,0]);
-    add(ankle,new THREE.BoxGeometry(.085,.016,.25),sole,[0,-.08,.06]);
-    const sh=J(spineUp,s*B.sh,.25,0);
-    add(sh,sph(B.delt),skinMat('delt'),[s*.008,-.01,0],[1.05,1.15,1]);
-    add(sh,lathe(B.uarm,.29,-1),skinMat('arm'),[0,0,0],[1,1,1.05]);
-    if(!F&&!ghost)add(sh,sph(.04),skinMat('arm'),[0,-.15,.022],[.9,1.6,.8]);
-    const el=J(sh,0,-.29,0);add(el,sph(rAt(B.uarm,1)),skinMat('fore'));
-    add(el,lathe(B.farm,.26,-1),skinMat('fore'),[0,0,0],[1.08,1,.95]);
-    const wr=J(el,0,-.26,0);
-    add(wr,sph(.036),skinMat('skin'),[0,-.045,.004],[.95,1.45,.55]);
-    add(wr,new THREE.CapsuleGeometry(.011,.03,6,10),skinMat('skin'),[s*-.028,-.03,.012],null,[0,0,s*.5]);
-    const hand=J(wr,0,-.055,0);
-    Object.assign(sk,{['hip'+k]:hip,['knee'+k]:knee,['ankle'+k]:ankle,['sh'+k]:sh,['el'+k]:el,['hand'+k]:hand});
+// ---------- realistic avatars (CC0 MakeHuman bodies exported with ara3d, Mixamo bone names) ----------
+const ghostMat=new THREE.MeshStandardMaterial({color:0xF2B33D,emissive:0xF2B33D,emissiveIntensity:.6,transparent:true,opacity:.22,depthWrite:false});
+const J=(parent,v)=>{const g=new THREE.Group();g.position.copy(v);parent.add(g);return g;};
+const hiU={value:new Array(72).fill(0)};
+function heatMat(m){m.onBeforeCompile=(sh)=>{sh.uniforms.uHi=hiU;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uHi[72];\nvarying float vHi;').replace('#include <skinning_vertex>','#include <skinning_vertex>\n#ifdef USE_SKINNING\nvHi=uHi[int(skinIndex.x)]*skinWeight.x+uHi[int(skinIndex.y)]*skinWeight.y+uHi[int(skinIndex.z)]*skinWeight.z+uHi[int(skinIndex.w)]*skinWeight.w;\n#else\nvHi=0.;\n#endif');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vHi;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(.95,.62,.16)*vHi;');};
+  m.customProgramCacheKey=()=>'heat';m.needsUpdate=true;}
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),cache={};
+function loadModel(sex){return cache[sex]??=new Promise((ok,no)=>loader.load(`models/coach-${sex}.glb`,ok,(e)=>{if(e.total)$('load')&&($('load').textContent=`Loading the ${sex} coach… ${Math.round(e.loaded/e.total*100)}%`);},no));}
+// Driver rig: plain groups laid out like the model, with limbs hanging straight down at rest,
+// so the exercise poses (written for that rest pose) drive any body.
+function makeRig(R){
+  const P=(n)=>R[n].clone(),root=new THREE.Group();scene.add(root);
+  const d={root};
+  d.Spine=J(root,P('Spine').sub(R.Hips));d.Spine1=J(d.Spine,P('Spine1').sub(R.Spine));d.Spine2=J(d.Spine1,P('Spine2').sub(R.Spine1));
+  d.Neck=J(d.Spine2,P('Neck').sub(R.Spine2));d.Head=J(d.Neck,P('Head').sub(R.Neck));d.HeadTop_End=J(d.Head,P('HeadTop_End').sub(R.Head));
+  for(const S of['Left','Right']){
+    const len=(a,b)=>R[S+a].distanceTo(R[S+b]);
+    d[S+'Arm']=J(d.Spine2,P(S+'Arm').sub(R.Spine2));
+    d[S+'ForeArm']=J(d[S+'Arm'],new THREE.Vector3(0,-len('Arm','ForeArm'),0));
+    d[S+'Hand']=J(d[S+'ForeArm'],new THREE.Vector3(0,-len('ForeArm','Hand'),0));
+    const hl=len('Hand','HandMiddle1');d[S+'HandMiddle1']=J(d[S+'Hand'],new THREE.Vector3(0,-hl,0));d[S+'Palm']=J(d[S+'Hand'],new THREE.Vector3(0,-hl*.75,0));
+    d[S+'UpLeg']=J(root,P(S+'UpLeg').sub(R.Hips));
+    d[S+'Leg']=J(d[S+'UpLeg'],new THREE.Vector3(0,-len('UpLeg','Leg'),0));
+    d[S+'Foot']=J(d[S+'Leg'],new THREE.Vector3(0,-len('Leg','Foot'),0));
+    d[S+'ToeBase']=J(d[S+'Foot'],P(S+'ToeBase').sub(R[S+'Foot']));
   }
-  return sk;
+  const k={root,spineLow:d.Spine,spineUp:d.Spine2,neck:d.Neck,head:d.Head,d,ankleY:R.LeftFoot.y};
+  for(const [S,x] of[['Left','L'],['Right','R']])Object.assign(k,{['hip'+x]:d[S+'UpLeg'],['knee'+x]:d[S+'Leg'],['ankle'+x]:d[S+'Foot'],['sh'+x]:d[S+'Arm'],['el'+x]:d[S+'ForeArm'],['hand'+x]:d[S+'Palm']});
+  return k;
 }
-let sk,ghost;
-function buildAvatars(){
-  for(const k of[sk,ghost])if(k){scene.remove(k.root);k.root.traverse(o=>{o.geometry?.dispose();});}
-  mats={};sk=makeAvatar(false);ghost=makeAvatar(true);ghost.root.visible=false;
-  if(typeof dbs!=='undefined'){sk.handL.add(dbs.L);sk.handR.add(dbs.R);}
+const CHAIN=[['Spine','Spine1'],['Spine1','Spine2'],['Spine2','Neck'],['Neck','Head'],['Head','HeadTop_End']];
+for(const S of['Left','Right'])CHAIN.push([S+'UpLeg',S+'Leg'],[S+'Leg',S+'Foot'],[S+'Foot',S+'ToeBase'],[S+'Arm',S+'ForeArm'],[S+'ForeArm',S+'Hand'],[S+'Hand',S+'HandMiddle1']);
+const FINGERS=['Index','Middle','Ring','Pinky'];
+function makeBody(gltf,ghost){
+  const sc=ghost?SkeletonUtils.clone(gltf.scene):gltf.scene;const bones={};let skel;
+  sc.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isMesh){o.frustumCulled=false;o.castShadow=!ghost;o.receiveShadow=!ghost;
+    if(ghost){o.material=ghostMat;o.renderOrder=5;}else{for(const m of[].concat(o.material))heatMat(m);}if(o.isSkinnedMesh)skel=o.skeleton;}});
+  scene.add(sc);sc.updateMatrixWorld(true);
+  const R={};for(const n in bones)R[n]=bones[n].getWorldPosition(new THREE.Vector3());
+  const rest={};for(const n in bones)rest[n]=bones[n].quaternion.clone();
+  return {sc,bones,R,rest,skel,hips0:R.Hips.clone()};
 }
-buildAvatars();
-const groupOf={thigh:['thigh'],glute:['glute'],core:['core'],low:['core'],back:['back'],delt:['delt'],arm:['arm','fore'],calf:['calf']};
+const qa=new THREE.Quaternion(),qb=new THREE.Quaternion(),va=new THREE.Vector3(),vb=new THREE.Vector3(),vc=new THREE.Vector3(),vd=new THREE.Vector3();
+function retarget(body,rig,grip){
+  const {bones,rest,sc}=body,d=rig.d;
+  for(const n in rest)bones[n].quaternion.copy(rest[n]);
+  rig.root.getWorldPosition(va);sc.position.copy(va).sub(body.hips0);sc.updateMatrixWorld(true);
+  for(const [a,b] of CHAIN){const A=bones[a],B=bones[b];if(!A||!B)continue;
+    A.getWorldPosition(va);B.getWorldPosition(vb);vb.sub(va).normalize();
+    d[a].getWorldPosition(vc);d[b].getWorldPosition(vd);vd.sub(vc).normalize();
+    qa.setFromUnitVectors(vb,vd);A.getWorldQuaternion(qb);qb.premultiply(qa);
+    A.parent.getWorldQuaternion(qa).invert();A.quaternion.copy(qa.multiply(qb));A.updateMatrixWorld(true);}
+  // close the fingers around the handle
+  for(const S of['Left','Right'])for(const f of FINGERS)for(const i of[1,2,3]){const b=bones[`${S}Hand${f}${i}`];if(b)b.rotateX(grip*(i===1?1.1:1.25));}
+  for(const S of['Left','Right'])for(const i of[1,2]){const b=bones[`${S}HandThumb${i+1}`];if(b)b.rotateZ((S==='Left'?-1:1)*grip*.5);}
+}
+let sk,ghost,body,gbody,sex='male',ready=false;
+async function useSex(x){
+  sex=x;for(const y of['male','female'])$(y).setAttribute('aria-pressed',y===x);
+  const g=await loadModel(x);if(sex!==x)return;
+  for(const o of[body?.sc,gbody?.sc,sk?.root,ghost?.root])if(o)scene.remove(o);
+  body=makeBody(g,false);gbody=makeBody(g,true);
+  sk=makeRig(body.R);ghost=makeRig(body.R);ghost.root.visible=false;gbody.sc.visible=false;
+  scene.add(dbs.L,dbs.R);
+  blendFrom=null;blendT=1;
+  if(!ready){ready=true;$('load')?.remove();window.__coachReady=true;}
+}
+const groupOf={thigh:['LeftUpLeg','RightUpLeg'],calf:['LeftLeg','RightLeg'],glute:['Hips'],core:['Spine','Spine1'],low:['Spine','Hips'],back:['Spine2','LeftShoulder','RightShoulder'],delt:['LeftShoulder','RightShoulder','LeftArm','RightArm'],arm:['LeftArm','RightArm','LeftForeArm','RightForeArm']};
 
 // ---------- props ----------
 const iron=new THREE.MeshStandardMaterial({color:0x1b1b20,roughness:.3,metalness:.85});
@@ -363,8 +340,8 @@ const goldM=new THREE.MeshStandardMaterial({color:0xF2B33D,roughness:.3,metalnes
 const plateM=new THREE.MeshStandardMaterial({color:0x3a3a44,roughness:.45,metalness:.5});
 function cyl(r,l,m){const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,24),m);c.rotation.z=Math.PI/2;c.castShadow=true;return c;}
 function dumbbell(){const g=new THREE.Group();g.add(cyl(.016,.16,iron));for(const x of[-.1,.1]){const h=cyl(.05,.06,iron);h.position.x=x;g.add(h);const t=cyl(.052,.008,goldM);t.position.x=x*.72;g.add(t);}return g;}
-var dbs={L:dumbbell(),R:dumbbell()};sk.handL.add(dbs.L);sk.handR.add(dbs.R);
-const goblet=dumbbell();goblet.scale.setScalar(1.25);scene.add(goblet);
+var dbs={L:dumbbell(),R:dumbbell()};
+const goblet=dumbbell();goblet.scale.setScalar(1.05);scene.add(goblet);
 const barbell=new THREE.Group();barbell.add(cyl(.014,1.55,iron));for(const x of[-.56,.56]){const p=cyl(.13,.04,plateM);p.position.x=x;barbell.add(p);const t=cyl(.134,.01,goldM);t.position.x=x*.95;barbell.add(t);}scene.add(barbell);
 
 // fault rings & hand path
@@ -387,7 +364,7 @@ function apply(p,ex,k0=sk){
   }
   root.updateMatrixWorld(true);
   k0.ankleL.getWorldPosition(v1);k0.ankleR.getWorldPosition(v2);
-  const dy=.088-Math.min(v1.y,v2.y), dz=ex.plant==='front'?.28-v1.z:-(v1.z+v2.z)/2;
+  const dy=(k0.ankleY??.088)-Math.min(v1.y,v2.y), dz=ex.plant==='front'?.28-v1.z:-(v1.z+v2.z)/2;
   root.position.set(0,dy,dz);root.updateMatrixWorld(true);
 }
 
@@ -395,7 +372,7 @@ function apply(p,ex,k0=sk){
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let ex=EX[0],t=0,pi=-1,reps=0,playing=!reduce.matches,slow=false,fault=false,showPath=true,soundOn=false,glow=0,camTween=null,viewI=0;
 let blendFrom=null,blendT=1,lastPose=norm(ex.A);
-const VIEWS={front:[0,1.2,3.6],side:[3.6,1.2,.3],'3/4':[2.6,1.55,2.6]},VN=['side','front','3/4'];
+const VIEWS={front:[0,1.25,4.1],side:[4.1,1.25,.3],'3/4':[2.95,1.6,2.95]},VN=['side','front','3/4'];
 function poses(){return{A:norm({...ex.A,...(fault?ex.fA:{})}),B:norm({...ex.B,...(fault?ex.fB:{})})};}
 const total=()=>ex.phases.reduce((s,p)=>s+(p.dur??p.hold),0);
 
@@ -412,7 +389,6 @@ function buildUI(){
   $('mn').textContent=ex.mn;$('mf').textContent=ex.mf;
   $('bar').innerHTML=ex.phases.map(p=>`<i style="flex:${p.dur??p.hold}"><u></u></i>`).join('');
   $('angles').innerHTML=ex.angles.map(a=>`<div>${ANG[a][0]}<b>0°</b></div>`).join('');
-  for(const k in mats)for(const m of mats[k])m.emissiveIntensity=0;
 }
 function choose(id,push=true){
   const n=EX.find(e=>e.id===id)||EX[0];
@@ -422,11 +398,7 @@ function choose(id,push=true){
 }
 function setFault(on){fault=on;for(const b of[$('bad'),$('bad2')])b.setAttribute('aria-pressed',on);$('bad').textContent=on?'Show correct':'Show mistake';$('bad2').textContent=on?'Back to correct form':'Show me the mistake';blendFrom=lastPose;blendT=0;}
 
-function pickAvatar(o){avatarOpts={...avatarOpts,...o};buildAvatars();buildUI();
-  for(const x of['male','female'])$(x).setAttribute('aria-pressed',avatarOpts.sex===x);
-  $('skins').innerHTML=SKINS.map((c,i)=>`<button aria-label="Skin tone ${i+1}" aria-pressed="${c===avatarOpts.skin}" data-c="${c}" style="background:${c}"></button>`).join('');}
-$('male').onclick=()=>pickAvatar({sex:'male'});$('female').onclick=()=>pickAvatar({sex:'female'});
-$('skins').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pickAvatar({skin:b.dataset.c});});
+$('male').onclick=()=>useSex('male');$('female').onclick=()=>useSex('female');
 $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)choose(b.dataset.id);});
 $('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play';$('play').setAttribute('aria-label',playing?'Pause':'Play');};
 $('speed').onclick=()=>{slow=!slow;$('speed').setAttribute('aria-pressed',slow);};
@@ -451,10 +423,10 @@ function frame(){
   if(i>=ex.phases.length){i=ex.phases.length-1;u=1;}
   const ph=ex.phases[i];
   let pose=ph.to?lerpP(P[cur],P[ph.to],ease(u)):P[cur];
-  ghost.root.visible=fault;
-  if(fault){const G={A:norm(ex.A),B:norm(ex.B)};apply(ph.to?lerpP(G[cur],G[ph.to],ease(u)):G[cur],ex,ghost);}
-  if(blendT<1){blendT=Math.min(1,blendT+dt*2.2);pose=lerpP(blendFrom,pose,ease(blendT));}
-  lastPose=pose;apply(pose,ex);
+  gbody.sc.visible=fault;
+  if(fault){const G={A:norm(ex.A),B:norm(ex.B)};apply(ph.to?lerpP(G[cur],G[ph.to],ease(u)):G[cur],ex,ghost);retarget(gbody,ghost,.9);}
+  if(blendT<1&&blendFrom){blendT=Math.min(1,blendT+dt*2.2);pose=lerpP(blendFrom,pose,ease(blendT));}
+  lastPose=pose;apply(pose,ex);retarget(body,sk,.9);
   // UI per phase
   if(i!==pi){pi=i;$('ph').textContent=ph.l;$('phs').textContent=(slow?'Slow-mo · ':'')+'rep '+(reps+1);
     const cue=fault&&(ph.e||ph.hold&&i===2)?ex.mn+': '+ex.mf.split('.')[0]+'.':ex.cues[ph.c];$('cue').textContent=cue;$('cue').classList.toggle('bad',fault);
@@ -464,15 +436,17 @@ function frame(){
   const angEls=$('angles').querySelectorAll('b');ex.angles.forEach((a,j)=>{if(angEls[j])angEls[j].textContent=Math.round(ANG[a][1](pose))+'°';});
   // muscle glow
   glow+=((ph.e?1:ph.hold&&i===2?.75:.3)-glow)*Math.min(1,dt*5);
-  const hot=new Set(ex.hi.flatMap(h=>groupOf[h]));
-  for(const g in mats)for(const m of mats[g]){if(hot.has(g)){m.emissive.copy(GOLD);m.emissiveIntensity=.05+.3*glow;}else{m.emissiveIntensity=0;}}
+  hiU.value.fill(0);const names=body.skel.bones.map(b=>b.name);
+  for(const h of ex.hi)for(const n of groupOf[h]){const i=names.indexOf(n);if(i>=0)hiU.value[i]=.02+.13*glow;}
   // props
-  sk.handL.getWorldPosition(v1);sk.handR.getWorldPosition(v2);v3.addVectors(v1,v2).multiplyScalar(.5);
-  dbs.L.visible=dbs.R.visible=ex.prop==='db';const ry=ex.axis==='z'?Math.PI/2:0;dbs.L.rotation.y=dbs.R.rotation.y=ry;
+  const palm=(S,v)=>{body.bones[S+'Hand'].getWorldPosition(v);body.bones[S+'HandMiddle1'].getWorldPosition(vd);return v.lerp(vd,.55);};
+  palm('Left',v1);palm('Right',v2);v3.addVectors(v1,v2).multiplyScalar(.5);
+  for(const [S,x] of[['Left','L'],['Right','R']]){const m=dbs[x];m.position.copy(S==='Left'?v1:v2);sk['hand'+x].getWorldQuaternion(m.quaternion);if(ex.axis==='z')m.rotateY(Math.PI/2);}
+  dbs.L.visible=dbs.R.visible=ex.prop==='db';
   barbell.visible=ex.prop==='barbell';barbell.position.copy(v3);
-  goblet.visible=ex.prop==='goblet';if(goblet.visible){sk.spineUp.getWorldQuaternion(goblet.quaternion);goblet.rotateZ(Math.PI/2);goblet.position.copy(v3).add(v1.set(0,.07,.03).applyQuaternion(goblet.quaternion));}
+  goblet.visible=ex.prop==='goblet';if(goblet.visible){sk.spineUp.getWorldQuaternion(goblet.quaternion);goblet.rotateZ(Math.PI/2);goblet.position.copy(v3).add(vc.set(0,-.03,.05).applyQuaternion(goblet.quaternion));}
   // path
-  const tip=ex.prop==='db'&&ex.id!=='lunge'?sk.handL.getWorldPosition(v2):v3;
+  const tip=ex.prop==='db'&&ex.id!=='lunge'?v1:v3;
   if(pathN<N){pathPos.set([tip.x,tip.y,tip.z],pathN*3);pathN++;}else{pathPos.copyWithin(0,3);pathPos.set([tip.x,tip.y,tip.z],(N-1)*3);}
   pathGeo.setDrawRange(0,pathN);pathGeo.attributes.position.needsUpdate=true;pathLine.visible=showPath;
   // fault rings
@@ -484,13 +458,12 @@ function frame(){
   requestAnimationFrame(frame);
 }
 choose(location.hash.slice(1)||'squat',false);
-pickAvatar({});
 setView(ex.view,true);
 resize();
-$('play').textContent=playing?'Pause':'Play';$('load').remove();window.__coachReady=true;
+$('play').textContent=playing?'Pause':'Play';
 // test hook: jump to a time in the rep (seconds), optionally in mistake mode
 window.__coachSeek=(sec,f)=>{t=sec;blendT=1;if(f!==undefined&&f!==fault)setFault(f);blendT=1;};
-frame();
+useSex('male').then(frame).catch(()=>{$('load').textContent='The 3D coach could not load. Check the connection and reload.';});
 </script>
 </body>
 </html>
