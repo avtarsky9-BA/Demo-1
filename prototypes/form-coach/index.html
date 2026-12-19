@@ -272,7 +272,7 @@ function heatMat(m){m.onBeforeCompile=(sh)=>{sh.uniforms.uHi=hiU;
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vHi;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(.95,.62,.16)*vHi;');};
   m.customProgramCacheKey=()=>'heat';m.needsUpdate=true;}
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),cache={};
-function loadModel(sex){return cache[sex]??=new Promise((ok,no)=>loader.load(`models/coach-${sex}.glb`,ok,(e)=>{if(e.total)$('load')&&($('load').textContent=`Loading the ${sex} coach… ${Math.round(e.loaded/e.total*100)}%`);},no));}
+function loadModel(sex){return cache[sex]??=new Promise((ok,no)=>loader.load((window.FORGE_MODELS||{})[sex]||`models/coach-${sex}.glb`,ok,(e)=>{if(e.total)$('load')&&($('load').textContent=`Loading the ${sex} coach… ${Math.round(e.loaded/e.total*100)}%`);},no));}
 // Driver rig: plain groups laid out like the model, with limbs hanging straight down at rest,
 // so the exercise poses (written for that rest pose) drive any body.
 function makeRig(R){
