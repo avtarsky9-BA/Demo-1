@@ -243,3 +243,13 @@ This is the hardest part, so here are the platform limits up front:
 6. Should kids' mode be in v1 or later?
 
 Once these are confirmed, Phase 0 + Phase 1 (MVP PWA) can start in this repo.
+
+---
+
+## 11. Exercise animation & form coach (prototype: `prototypes/form-coach/`)
+
+- **Now:** a three.js form coach with sculpted male and female coaches (four skin tones), 7 exercises from the plan, tempo phases, cues, joint-angle readouts, hand-path trail, muscle highlight, slow-mo, 360° camera, sounds, and a mistake mode with a gold "ghost" of correct form.
+- **Next, for realistic human avatars:** build rigged CC0 MakeHuman bodies (male/female, athletic shapes, sportswear) as GLB files, e.g. with the `ara3d` exporter (MIT code, CC0 data), then retarget exercise motion onto them.
+- **Motion:** film each lift once → MediaPipe Pose (Apache-2.0) → clean in Blender → small GLB clip per exercise; Mixamo clips are usable in-app but not redistributable raw.
+- **Live form check:** MediaPipe Pose Landmarker in the camera view counts reps and compares joint angles with the same clip.
+- **Exercise data:** free-exercise-db (public domain, 887 exercises). Avoid third-party GIF packs with unclear commercial rights; treat wger (AGPL code, CC-BY-SA images) with care.
