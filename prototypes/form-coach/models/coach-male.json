@@ -8,7 +8,7 @@
   "gender": 1,
   "age": 0.5,
   "muscle": 1,
-  "weight": 0.55,
+  "weight": 0.62,
   "height": 0.55,
   "proportions": 1,
   "asian": 0.45,
@@ -30,6 +30,27 @@
   "animations": false,
   "outfit": "none",
   "jacket": "none",
-  "accessories": []
+  "accessories": [],
+  "modifiers": {
+   "torso/torso-vshape": 0.9,
+   "torso/torso-muscle-dorsi": 1,
+   "torso/torso-muscle-pectoral": 0.9,
+   "torso/torso-scale-horiz": 0.25,
+   "armslegs/upperarm-shoulder-muscle": 1,
+   "armslegs/upperarm-muscle": 1,
+   "armslegs/upperarm-fat": -0.8,
+   "armslegs/upperarm-scale-depth": 0.4,
+   "armslegs/upperarm-scale-vert": 0.4,
+   "armslegs/lowerarm-muscle": 0.8,
+   "armslegs/lowerarm-fat": -0.6,
+   "armslegs/upperleg-muscle": 0.9,
+   "armslegs/upperleg-fat": -0.6,
+   "armslegs/lowerleg-muscle": 0.8,
+   "armslegs/lowerleg-fat": -0.5,
+   "stomach/stomach-tone": 1,
+   "neck/neck-scale-horiz": 0.4,
+   "neck/neck-scale-depth": 0.3,
+   "hip/hip-scale-horiz": -0.15
+  }
  }
 }

@@ -253,3 +253,10 @@ Once these are confirmed, Phase 0 + Phase 1 (MVP PWA) can start in this repo.
 - **Motion:** film each lift once → MediaPipe Pose (Apache-2.0) → clean in Blender → small GLB clip per exercise; Mixamo clips are usable in-app but not redistributable raw.
 - **Live form check:** MediaPipe Pose Landmarker in the camera view counts reps and compares joint angles with the same clip.
 - **Exercise data:** free-exercise-db (public domain, 887 exercises). Avoid third-party GIF packs with unclear commercial rights; treat wger (AGPL code, CC-BY-SA images) with care.
+
+### Avatar spec v2 (from the reference videos)
+- **Physique:** male coach pushed to an aesthetic bodybuilder shape with MakeHuman modifiers (V-taper, lats, pecs, delts, arms, legs, abs, low body fat); female coach toned and athletic. Settings in `prototypes/form-coach/models/*.json`.
+- **Muscle view:** grey statue body with the working muscles in red fibres (anatomy-video style), toggled in the player.
+- **Equipment:** flat bench for supported moves (single-arm row now matches the reference: knee and hand on the bench). Next: incline bench, cable station, preacher curl machine, barbell rack.
+- **Form overlays:** green/red back line for hinges and squats, red rings on faulty joints, dumbbell path trail, gold ghost of correct form.
+- **Next from the references:** wrist-angle cue (neutral vs bent), labelled "3 sets · 10–12 controlled" cards, and short exercise lists per muscle (biceps, triceps) with the same player.

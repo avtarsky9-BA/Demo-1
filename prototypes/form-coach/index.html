@@ -29,6 +29,7 @@ header p{margin:0;color:var(--mut);max-width:520px}
 .main{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch}
 .stage{flex:999 1 560px;position:relative;border-radius:24px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(70% 60% at 50% 35%,#2A2010 0%,#121215 60%,#0B0B0D 100%);height:min(72vh,640px);min-height:440px}
 .stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.stage.studio{background:radial-gradient(70% 60% at 50% 35%,#5a5a62 0%,#2a2a30 60%,#17171b 100%)}
 .load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-weight:600}
 .hud{position:absolute;left:14px;right:14px;display:flex;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none}
 .hud>*{pointer-events:auto}
@@ -87,7 +88,7 @@ footer{padding:28px 0 48px;color:#8E8C95;font-size:13px}
 <div class="wrap">
 <header>
 <h1>Form coach</h1>
-<p>Every exercise in your plan, shown by a 3D coach. Drag to look around, slow it down, then flip to the common mistake: a gold ghost shows the correct form over it.</p>
+<p>Every exercise in your plan, shown by a 3D coach. Drag to look around, slow it down, switch to Muscle view to see what works, then flip to the common mistake: a gold ghost and a green or red back line show the difference.</p>
 </header>
 <nav class="chips" id="chips" aria-label="Exercises"></nav>
 <div class="coach" role="group" aria-label="Coach">
@@ -111,6 +112,7 @@ footer{padding:28px 0 48px;color:#8E8C95;font-size:13px}
 <button class="btn" id="view">View: side</button>
 <button class="btn" id="path" aria-pressed="true">Path</button>
 <button class="btn" id="snd" aria-pressed="false">Sound</button>
+<button class="btn" id="anat" aria-pressed="false">Muscle view</button>
 <button class="btn bad" id="bad" aria-pressed="false">Show mistake</button>
 </div>
 </div>
@@ -163,6 +165,7 @@ const libs=[
 ['Kalidokit','MIT','warn','Maps camera pose to a VRM avatar (mirror mode). Not updated since 2022, so treat it as a reference.'],
 ['Rive / Lottie','MIT runtimes','ok','Light 2D animations for icons, celebrations and kids mode.'],
 ['wger','AGPL-3.0','warn','Open exercise database. Its code is copyleft and its images are CC-BY-SA, so use only with attribution, never its code.'],
+['Reference style','Your videos','ok','Muscle view follows the anatomy style of the reference clips (grey body, red working muscles); the bench row and the green/red back line follow the single-arm row clip.'],
 ['GIF exercise APIs','Unclear','no','Most third-party exercise GIF packs have unclear commercial rights. Own animations avoid that risk.']
 ];
 document.getElementById('lib').innerHTML=libs.map(([n,l,c,d])=>`<div><b>${n}</b><em class="${c==='ok'?'':c}">${l}</em><p>${d}</p></div>`).join('');
@@ -181,14 +184,14 @@ const GOLD = new THREE.Color(0xF2B33D);
 
 // ---------- exercise data ----------
 const EX = [
- { id:'squat', name:'Goblet squat', plan:'Legs + Core day · same pattern as the hack squat · 4 × 6–10', mus:['Quads','Glutes','Core'], hi:['thigh','glute','core'], prop:'goblet', view:'side',
+ { id:'squat', name:'Goblet squat', plan:'Legs + Core day · same pattern as the hack squat · 4 × 6–10', mus:['Quads','Glutes','Core'], hi:['thigh','glute','core'], prop:'goblet', view:'side', spine:1,
    A:{hip:4,knee:5,lean:4,hipAbd:9,toeOut:16,shFlex:18,shAbd:-16,elbow:112},
    B:{hip:104,knee:116,lean:36,hipAbd:16,toeOut:16,shFlex:18,shAbd:-16,elbow:112,head:-26},
    fB:{valgus:15,hipAbd:9}, faultAt:['kneeL','kneeR'], angles:['knee','hip'],
    phases:[{l:'Set up',hold:.7,c:0},{l:'Lower · 3 s',to:'B',dur:2.6,c:1},{l:'Pause at depth',hold:.5,c:2},{l:'Drive up',to:'A',dur:1.2,e:1,c:3}],
    cues:['Feet shoulder-width, toes out a little. Big breath, brace.','Sit down between your heels. Knees follow your toes.','Thighs at or below parallel. Chest up, heels down.','Drive the floor away. Hips and chest rise together.'],
    mn:'Knees caving in', mf:'Knees collapse inward as you stand up. Push them out over your second toe the whole way.' },
- { id:'rdl', name:'Romanian deadlift', plan:'Legs + Core day · barbell · 3 × 8–10', mus:['Hamstrings','Glutes','Lower back'], hi:['thigh','glute','low'], prop:'barbell', view:'side',
+ { id:'rdl', name:'Romanian deadlift', plan:'Legs + Core day · barbell · 3 × 8–10', mus:['Hamstrings','Glutes','Lower back'], hi:['thigh','glute','low'], prop:'barbell', view:'side', spine:1,
    A:{hip:3,knee:6,lean:2,hang:1,shFlex:-3},
    B:{hip:30,knee:28,lean:72,hang:1,shFlex:-12,head:-28},
    fB:{round:32,lean:60,head:-8}, faultAt:['spineUp'], angles:['hip','knee'],
@@ -223,13 +226,13 @@ const EX = [
    phases:[{l:'Arms long',hold:.4,c:0},{l:'Curl',to:'B',dur:1,e:1,c:1},{l:'Squeeze',hold:.4,c:2},{l:'Lower · 2 s',to:'A',dur:2.2,c:3}],
    cues:['Palms facing in, elbows pinned to your sides.','Curl up. Only the forearms move.','Squeeze at the top.','Lower all the way, slowly.'],
    mn:'Swinging and elbows drifting forward', mf:'The body rocks back and the elbows travel forward, so the shoulders do the work. Pin the elbows and go lighter.' },
- { id:'row', name:'Bent-over dumbbell row', plan:'Pull day · teaches the single-arm row · 3 × 8–12', mus:['Lats','Upper back','Biceps'], hi:['back','arm'], prop:'db', axis:'z', view:'side',
-   A:{hip:28,knee:24,lean:55,hang:1,shAbd:8,elbow:5,head:-24},
-   B:{hip:28,knee:24,lean:55,hang:1,shFlex:-58,shAbd:14,elbow:96,head:-24},
-   fA:{round:28,lean:44,head:-6}, fB:{round:28,lean:44,head:-6}, faultAt:['spineUp'], angles:['elbow','hip'],
-   phases:[{l:'Hinge and brace',hold:.5,c:0},{l:'Pull to hips',to:'B',dur:1,e:1,c:1},{l:'Squeeze',hold:.5,c:2},{l:'Lower · 2 s',to:'A',dur:2,c:3}],
-   cues:['Hinge until your torso is about 45°. Back flat, neck long.','Drive your elbows back toward your hips.','Squeeze your shoulder blades together.','Let the arms straighten fully, slowly.'],
-   mn:'Rounded upper back', mf:'A curled spine puts the load on the back instead of the lats. Chest proud, hinge from the hips.' }
+ { id:'row', name:'Single-arm dumbbell row', plan:'Pull day · on a flat bench · 3 × 8–12', mus:['Lats','Upper back','Biceps'], hi:['back','arm'], prop:'db', axis:'z', view:'side', plant:'left', bench:1, single:1, spine:1,
+   A:{hipL:14,kneeL:16,hipAbdL:6,hipR:6,kneeR:92,footR:-30,lean:78,hang:1,shFlexL:2,shAbdL:4,elbowL:6,shFlexR:6,head:-12},
+   B:{hipL:14,kneeL:16,hipAbdL:6,hipR:6,kneeR:92,footR:-30,lean:78,hang:1,shFlexL:-62,shAbdL:10,elbowL:98,shFlexR:6,head:-12},
+   fA:{round:30,lean:66,head:6}, fB:{round:30,lean:66,head:6}, faultAt:['spineUp'], angles:['elbow','hip'],
+   phases:[{l:'Brace on the bench',hold:.5,c:0},{l:'Pull to your hip',to:'B',dur:1,e:1,c:1},{l:'Squeeze',hold:.5,c:2},{l:'Lower · 2 s',to:'A',dur:2,c:3}],
+   cues:['Knee and hand on the bench, back flat like a table, wrist neutral.','Drive the elbow back in an arc toward your hip.','Squeeze the lat. Do not rotate the torso open.','Lower until the arm is long and the lat stretches.'],
+   mn:'Rounded back', mf:'The spine curls and the shoulder rolls forward, so the arm does the work. Keep the back flat from hips to head.' }
 ];
 const ANG = { knee:['Knee',p=>180-p.kneeL], back:['Back knee',p=>180-p.kneeR], hip:['Hip',p=>180-p.hipL-p.lean], elbow:['Elbow',p=>180-p.elbowL-p.ezL], arm:['Arm',p=>p.shAbdL] };
 const SIDED = ['hip','knee','foot','shFlex','shAbd','elbow','ez'], ONE = ['lean','round','head','hipAbd','toeOut','valgus','hang'];
@@ -266,10 +269,10 @@ ring.rotation.x=-Math.PI/2;ring.position.y=.002;scene.add(ring);
 // ---------- realistic avatars (CC0 MakeHuman bodies exported with ara3d, Mixamo bone names) ----------
 const ghostMat=new THREE.MeshStandardMaterial({color:0xF2B33D,emissive:0xF2B33D,emissiveIntensity:.6,transparent:true,opacity:.22,depthWrite:false});
 const J=(parent,v)=>{const g=new THREE.Group();g.position.copy(v);parent.add(g);return g;};
-const hiU={value:new Array(72).fill(0)};
-function heatMat(m){m.onBeforeCompile=(sh)=>{sh.uniforms.uHi=hiU;
-  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uHi[72];\nvarying float vHi;').replace('#include <skinning_vertex>','#include <skinning_vertex>\n#ifdef USE_SKINNING\nvHi=uHi[int(skinIndex.x)]*skinWeight.x+uHi[int(skinIndex.y)]*skinWeight.y+uHi[int(skinIndex.z)]*skinWeight.z+uHi[int(skinIndex.w)]*skinWeight.w;\n#else\nvHi=0.;\n#endif');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vHi;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(.95,.62,.16)*vHi;');};
+const hiU={value:new Array(72).fill(0)},anatU={value:0};
+function heatMat(m){m.onBeforeCompile=(sh)=>{sh.uniforms.uHi=hiU;sh.uniforms.uAnat=anatU;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uHi[72];\nvarying float vHi;\nvarying float vFib;').replace('#include <skinning_vertex>','#include <skinning_vertex>\nvFib=position.y*1.4+position.x*.35+position.z*.2;\n#ifdef USE_SKINNING\nvHi=uHi[int(skinIndex.x)]*skinWeight.x+uHi[int(skinIndex.y)]*skinWeight.y+uHi[int(skinIndex.z)]*skinWeight.z+uHi[int(skinIndex.w)]*skinWeight.w;\n#else\nvHi=0.;\n#endif');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vHi;\nvarying float vFib;\nuniform float uAnat;').replace('#include <map_fragment>','#include <map_fragment>\nif(uAnat>.5){float m=clamp(vHi*9.,0.,1.);float fib=.72+.28*sin(vFib*700.);diffuseColor.rgb=mix(vec3(.80,.80,.82),vec3(.80,.09,.07)*fib,m);}').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(uAnat<.5)totalEmissiveRadiance+=vec3(.95,.62,.16)*vHi;else totalEmissiveRadiance+=vec3(.5,.03,.02)*clamp(vHi*9.,0.,1.)*.35;');};
   m.customProgramCacheKey=()=>'heat';m.needsUpdate=true;}
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),cache={};
 function loadModel(sex){return cache[sex]??=(async()=>{const urls=[].concat((window.FORGE_MODELS||{})[sex]||`models/coach-${sex}.glb`);let err;
@@ -301,7 +304,7 @@ const CHAIN=[['Spine','Spine1'],['Spine1','Spine2'],['Spine2','Neck'],['Neck','H
 for(const S of['Left','Right'])CHAIN.push([S+'UpLeg',S+'Leg'],[S+'Leg',S+'Foot'],[S+'Foot',S+'ToeBase'],[S+'Arm',S+'ForeArm'],[S+'ForeArm',S+'Hand'],[S+'Hand',S+'HandMiddle1']);
 const FINGERS=['Index','Middle','Ring','Pinky'];
 function makeBody(gltf,ghost){
-  const sc=ghost?SkeletonUtils.clone(gltf.scene):gltf.scene;const bones={};let skel;
+  const sc=SkeletonUtils.clone(gltf.scene);/* always a fresh, unposed copy */const bones={};let skel;
   sc.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isMesh){o.frustumCulled=false;o.castShadow=!ghost;o.receiveShadow=!ghost;
     if(ghost){o.material=ghostMat;o.renderOrder=5;}else{for(const m of[].concat(o.material))heatMat(m);}if(o.isSkinnedMesh)skel=o.skeleton;}});
   scene.add(sc);sc.updateMatrixWorld(true);
@@ -346,6 +349,19 @@ var dbs={L:dumbbell(),R:dumbbell()};
 const goblet=dumbbell();goblet.scale.setScalar(1.05);scene.add(goblet);
 const barbell=new THREE.Group();barbell.add(cyl(.014,1.55,iron));for(const x of[-.56,.56]){const p=cyl(.13,.04,plateM);p.position.x=x;barbell.add(p);const t=cyl(.134,.01,goldM);t.position.x=x*.95;barbell.add(t);}scene.add(barbell);
 
+// bench for supported exercises
+const bench=new THREE.Group();{const pad=new THREE.Mesh(new THREE.BoxGeometry(.3,.07,1),new THREE.MeshStandardMaterial({color:0x26262c,roughness:.7}));pad.position.y=-.035;pad.castShadow=pad.receiveShadow=true;bench.add(pad);
+ const fr=new THREE.MeshStandardMaterial({color:0x8a8a94,roughness:.35,metalness:.8});const rail=new THREE.Mesh(new THREE.BoxGeometry(.06,.04,.9),fr);rail.position.y=-.09;bench.add(rail);
+ for(const z of[-.38,.38]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.05,1,.05),fr);leg.name='leg';leg.position.set(0,-.5,z);leg.castShadow=true;bench.add(leg);const ft=new THREE.Mesh(new THREE.BoxGeometry(.36,.035,.06),fr);ft.name='foot';ft.position.set(0,-1,z);bench.add(ft);}}
+scene.add(bench);bench.visible=false;
+function placeBench(){sk.kneeR.getWorldPosition(va);palmR(vb);const top=Math.min(va.y,vb.y)-.055;
+  bench.position.set((va.x+vb.x)/2,top,(va.z+vb.z)/2);bench.children.forEach(c=>{if(c.name==='leg'){c.scale.y=top;c.position.y=-top/2;}if(c.name==='foot')c.position.y=-top+.017;});}
+// back line: green when the spine is neutral, red in mistake mode
+const backMat=new THREE.MeshBasicMaterial({color:0x3ddc84,transparent:true,opacity:.9,depthTest:false});
+const back=new THREE.Mesh(new THREE.BufferGeometry(),backMat);back.renderOrder=8;scene.add(back);
+function drawBack(){const pts=[sk.root,sk.spineLow,sk.d.Spine1,sk.spineUp,sk.neck].map(g=>{const q=g===sk.root?sk.spineLow:g;const p=g.getWorldPosition(new THREE.Vector3());return p.add(new THREE.Vector3(0,0,-.15).applyQuaternion(q.getWorldQuaternion(qb)));});
+  back.geometry.dispose();back.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.012,6,false);backMat.color.set(fault?0xff4d4d:0x3ddc84);}
+const palmR=(v)=>{body.bones.RightHand.getWorldPosition(v);body.bones.RightHandMiddle1.getWorldPosition(vd);return v.lerp(vd,.55);};
 // fault rings & hand path
 const rings=[0,1,2].map(()=>{const m=new THREE.Mesh(new THREE.TorusGeometry(.1,.012,8,40),new THREE.MeshBasicMaterial({color:0xFF5A5A,transparent:true,depthTest:false}));m.renderOrder=9;m.visible=false;scene.add(m);return m;});
 const N=150,pathPos=new Float32Array(N*3),pathGeo=new THREE.BufferGeometry();pathGeo.setAttribute('position',new THREE.BufferAttribute(pathPos,3));
@@ -366,7 +382,7 @@ function apply(p,ex,k0=sk){
   }
   root.updateMatrixWorld(true);
   k0.ankleL.getWorldPosition(v1);k0.ankleR.getWorldPosition(v2);
-  const dy=(k0.ankleY??.088)-Math.min(v1.y,v2.y), dz=ex.plant==='front'?.28-v1.z:-(v1.z+v2.z)/2;
+  const dy=(k0.ankleY??.088)-(ex.plant==='left'?v1.y:Math.min(v1.y,v2.y)), dz=ex.plant==='front'?.28-v1.z:ex.plant==='left'?-.15-v1.z:-(v1.z+v2.z)/2;
   root.position.set(0,dy,dz);root.updateMatrixWorld(true);
 }
 
@@ -408,6 +424,7 @@ $('view').onclick=()=>setView(VN[(viewI+1)%3]);
 $('path').onclick=()=>{showPath=!showPath;$('path').setAttribute('aria-pressed',showPath);};
 $('snd').onclick=()=>{soundOn=!soundOn;$('snd').setAttribute('aria-pressed',soundOn);try{ac??=new AudioContext();ac.resume();}catch{}tone(880,.08);};
 $('bad').onclick=$('bad2').onclick=()=>setFault(!fault);
+$('anat').onclick=()=>{anatU.value=anatU.value?0:1;$('anat').setAttribute('aria-pressed',!!anatU.value);$('stage').classList.toggle('studio',!!anatU.value);};
 ctl.addEventListener('start',()=>{camTween=null;});
 addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(id&&id!==ex.id)choose(id,false);});
 
@@ -439,12 +456,14 @@ function frame(){
   // muscle glow
   glow+=((ph.e?1:ph.hold&&i===2?.75:.3)-glow)*Math.min(1,dt*5);
   hiU.value.fill(0);const names=body.skel.bones.map(b=>b.name);
-  for(const h of ex.hi)for(const n of groupOf[h]){const i=names.indexOf(n);if(i>=0)hiU.value[i]=.02+.13*glow;}
+  for(const h of ex.hi)for(const n of groupOf[h]){const i=names.indexOf(n);if(i>=0)hiU.value[i]=anatU.value?.09+.05*glow:.02+.13*glow;}
   // props
   const palm=(S,v)=>{body.bones[S+'Hand'].getWorldPosition(v);body.bones[S+'HandMiddle1'].getWorldPosition(vd);return v.lerp(vd,.55);};
   palm('Left',v1);palm('Right',v2);v3.addVectors(v1,v2).multiplyScalar(.5);
   for(const [S,x] of[['Left','L'],['Right','R']]){const m=dbs[x];m.position.copy(S==='Left'?v1:v2);sk['hand'+x].getWorldQuaternion(m.quaternion);if(ex.axis==='z')m.rotateY(Math.PI/2);}
-  dbs.L.visible=dbs.R.visible=ex.prop==='db';
+  dbs.L.visible=ex.prop==='db';dbs.R.visible=ex.prop==='db'&&!ex.single;
+  bench.visible=!!ex.bench;if(bench.visible)placeBench();
+  back.visible=!!ex.spine&&showPath;if(back.visible)drawBack();
   barbell.visible=ex.prop==='barbell';barbell.position.copy(v3);
   goblet.visible=ex.prop==='goblet';if(goblet.visible){sk.spineUp.getWorldQuaternion(goblet.quaternion);goblet.rotateZ(Math.PI/2);goblet.position.copy(v3).add(vc.set(0,-.03,.05).applyQuaternion(goblet.quaternion));}
   // path
@@ -465,7 +484,7 @@ resize();
 $('play').textContent=playing?'Pause':'Play';
 // test hook: jump to a time in the rep (seconds), optionally in mistake mode
 window.__coachSeek=(sec,f)=>{t=sec;blendT=1;if(f!==undefined&&f!==fault)setFault(f);blendT=1;};
-useSex('male').then(frame).catch(()=>{$('load').textContent='The 3D coach could not load. Check the connection and reload.';});
+useSex('male').then(frame).catch((e)=>{console.error('coach load failed',e);$('load').textContent='The 3D coach could not load. Check the connection and reload.';});
 </script>
 </body>
 </html>
