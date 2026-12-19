@@ -4,7 +4,7 @@
  "version": 1,
  "preset": "Athletic woman",
  "params": {
-  "name": "coach-female",
+  "name": "coach-female-moves",
   "gender": 0,
   "age": 0.5,
   "muscle": 0.85,
@@ -29,7 +29,6 @@
   "detail": "medium",
   "rig": "game",
   "restPose": "A",
-  "animations": false,
   "modifiers": {
    "torso/torso-vshape": 0.3,
    "torso/torso-muscle-dorsi": 0.3,

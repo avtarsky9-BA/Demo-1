@@ -4,7 +4,7 @@
  "version": 1,
  "preset": "Athletic man",
  "params": {
-  "name": "coach-male",
+  "name": "coach-male-moves",
   "gender": 1,
   "age": 0.5,
   "muscle": 1,
@@ -27,7 +27,6 @@
   "detail": "medium",
   "rig": "game",
   "restPose": "A",
-  "animations": false,
   "outfit": "none",
   "jacket": "none",
   "accessories": [],

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FORGE form coach</title>
-<meta name="claude:search" content="An interactive 3D form coach: a realistic male or female human coach demonstrates correct exercise technique for squats, Romanian deadlifts, shoulder presses, lateral raises, curls, rows and lunges. Viewers switch exercises, orbit the camera, slow it down and flip to the common mistake to see what goes wrong. Below it, a short list of the libraries and data sources planned for the fitness app's exercise animations.">
+<meta name="claude:search" content="An interactive 3D form coach: a realistic male or female human coach performs motion-captured squats, deadlifts, lunges, curls, push-ups, planks, sit-ups and kettlebell swings, plus correct exercise technique for squats, Romanian deadlifts, shoulder presses, lateral raises, curls, rows and lunges. Viewers switch exercises, orbit the camera, slow it down and flip to the common mistake to see what goes wrong. Below it, a short list of the libraries and data sources planned for the fitness app's exercise animations.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -88,7 +88,7 @@ footer{padding:28px 0 48px;color:#8E8C95;font-size:13px}
 <div class="wrap">
 <header>
 <h1>Form coach</h1>
-<p>Every exercise in your plan, shown by a 3D coach. Drag to look around, slow it down, switch to Muscle view to see what works, then flip to the common mistake: a gold ghost and a green or red back line show the difference.</p>
+<p>Real motion capture on a realistic coach. Drag to look around, slow it down, switch to Muscle view to see what works, then flip to the common mistake: a gold ghost and a green or red back line show the difference.</p>
 </header>
 <nav class="chips" id="chips" aria-label="Exercises"></nav>
 <div class="coach" role="group" aria-label="Coach">
@@ -134,7 +134,7 @@ footer{padding:28px 0 48px;color:#8E8C95;font-size:13px}
 
 <section>
 <h2>How this grows into the app</h2>
-<p>The coaches are realistic, rigged human bodies built from public-domain (CC0) MakeHuman data with the ara3d exporter, about 1.5 MB each. Keyframed joint angles drive an invisible skeleton, and each frame the body's bones are aimed to match it, so one set of exercise data plays on any body. The app version adds captured motion for more natural movement.</p>
+<p>The coaches are realistic, rigged human bodies built from public-domain (CC0) MakeHuman data with the ara3d exporter. Nine exercises play recorded human motion (motion capture), so joints, weight shift and timing are real. Phases, joint angles and the back line are measured from the moving skeleton, and mistakes are layered on top of the real motion. The shoulder press, lateral raise and single-arm row still use keyframed previews until motion capture for them is added.</p>
 <div class="flow">
 <div><b>Capture</b>Film a trainer doing each lift once, or use free mocap clips.</div>
 <div><b>Convert</b>Turn the video into a skeleton with MediaPipe Pose, then clean it up in Blender.</div>
@@ -149,15 +149,16 @@ footer{padding:28px 0 48px;color:#8E8C95;font-size:13px}
 <p>Checked against the npm registry on 19 Dec 2026. Green is safe to ship in a commercial app; amber needs care; red should be avoided.</p>
 <div class="lib" id="lib"></div>
 </section>
-<footer>Prototype for the FORGE fitness PWA. Coach bodies: MakeHuman (CC0), built with ara3d. The joint angles and tempos are demonstration values, not medical advice.</footer>
+<footer>Prototype for the FORGE fitness PWA. Coach bodies: MakeHuman (CC0), built with ara3d. Motion data obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. The joint angles and tempos are demonstration values, not medical advice.</footer>
 </div>
 
 <script>
 {
 const libs=[
 ['three.js','MIT','ok','3D engine that draws the avatar, lighting and shadows. Used in this demo (v0.187).'],
-['ara3d + MakeHuman','MIT code, CC0 bodies','ok','Builds the realistic rigged male and female coaches (Mixamo bone names, fingers). Used in this demo. Body shape, age, ethnicity, hair and sportswear are all settings, so the app can make a coach that looks like each user.'],
-['glTF Transform','MIT','ok','Shrinks each model from about 7 MB to 1.5 MB (WebP textures, meshopt compression). Used in this demo.'],
+['ara3d + MakeHuman','MIT code, CC0 bodies','ok','Builds the realistic rigged male and female coaches with nine motion-captured fitness clips and their equipment. Used in this demo. Body shape, age, ethnicity, hair and sportswear are all settings, so the app can make a coach that looks like each user.'],
+['Blender (bpy)','GPL tool, output is yours','ok','Runs headless here for model work: baking, skin weights and studio renders. Tried for shoulder correctives; the results were not good enough to ship.'],
+['glTF Transform','MIT','ok','Shrinks each model from about 7.6 MB to 4 MB with WebP textures. Used in this demo. Its mesh compression broke the equipment shapes, so it is off.'],
 ['@pixiv/three-vrm','MIT','ok','Loads VRM humanoid avatars. Users can design their own for free in VRoid Studio, so a kid, a woman or a man each sees a coach like them.'],
 ['@mediapipe/tasks-vision','Apache-2.0','ok','Pose Landmarker: 33 body points from the phone camera in real time. Powers live rep counting and form checks, and turns trainer videos into motion.'],
 ['free-exercise-db','Public domain','ok','887 exercises with steps, muscles, equipment and photos (JSON). Seeds the exercise library.'],
@@ -184,57 +185,79 @@ const GOLD = new THREE.Color(0xF2B33D);
 
 // ---------- exercise data ----------
 const EX = [
- { id:'squat', name:'Goblet squat', plan:'Legs + Core day · same pattern as the hack squat · 4 × 6–10', mus:['Quads','Glutes','Core'], hi:['thigh','glute','core'], prop:'goblet', view:'side', spine:1,
-   A:{hip:4,knee:5,lean:4,hipAbd:9,toeOut:16,shFlex:18,shAbd:-16,elbow:112},
-   B:{hip:104,knee:116,lean:36,hipAbd:16,toeOut:16,shFlex:18,shAbd:-16,elbow:112,head:-26},
-   fB:{valgus:15,hipAbd:9}, faultAt:['kneeL','kneeR'], angles:['knee','hip'],
-   phases:[{l:'Set up',hold:.7,c:0},{l:'Lower · 3 s',to:'B',dur:2.6,c:1},{l:'Pause at depth',hold:.5,c:2},{l:'Drive up',to:'A',dur:1.2,e:1,c:3}],
+ { id:'squat', name:'Air squat', clip:'Squat', rate:.7, track:'Hips', amt:'deep', path:'Hips', spine:1, view:'side',
+   plan:'Legs + Core day · motion capture · warm-up and pattern for the hack squat · 3 × 15', mus:['Quads','Glutes','Core'], hi:['thigh','glute','core'],
+   S:{hi:'Stand tall',fall:'Lower',lo:'Bottom',rise:'Drive up'}, fx:'valgus', faultAt:['LeftLeg','RightLeg'], angles:['knee','hip'],
    cues:['Feet shoulder-width, toes out a little. Big breath, brace.','Sit down between your heels. Knees follow your toes.','Thighs at or below parallel. Chest up, heels down.','Drive the floor away. Hips and chest rise together.'],
    mn:'Knees caving in', mf:'Knees collapse inward as you stand up. Push them out over your second toe the whole way.' },
- { id:'rdl', name:'Romanian deadlift', plan:'Legs + Core day · barbell · 3 × 8–10', mus:['Hamstrings','Glutes','Lower back'], hi:['thigh','glute','low'], prop:'barbell', view:'side', spine:1,
-   A:{hip:3,knee:6,lean:2,hang:1,shFlex:-3},
-   B:{hip:30,knee:28,lean:72,hang:1,shFlex:-12,head:-28},
-   fB:{round:32,lean:60,head:-8}, faultAt:['spineUp'], angles:['hip','knee'],
-   phases:[{l:'Stand tall',hold:.6,c:0},{l:'Hinge back · 3 s',to:'B',dur:2.6,c:1},{l:'Feel the stretch',hold:.4,c:2},{l:'Squeeze glutes, stand',to:'A',dur:1.2,e:1,c:3}],
-   cues:['Bar against your thighs, soft knees, shoulders back.','Push your hips back. The bar slides down your legs.','Stop when your hamstrings are tight, back still flat.','Drive your hips forward and squeeze your glutes.'],
-   mn:'Rounding the back', mf:'The upper back curls over to reach lower. Keep your chest proud and stop where your hamstrings stop you.' },
- { id:'lunge', name:'Walking lunge', plan:'Legs + Core day · dumbbells · 3 × 10 each leg', mus:['Quads','Glutes'], hi:['thigh','glute'], prop:'db', axis:'z', view:'side', plant:'front',
-   A:{hipL:22,kneeL:4,hipR:-18,kneeR:12,footR:25,lean:3,shAbd:6,elbow:4},
-   B:{hipL:82,kneeL:92,hipR:-8,kneeR:88,footR:45,lean:5,shAbd:6,elbow:4},
-   fB:{lean:30,head:20}, faultAt:['spineLow'], angles:['knee','back'],
-   phases:[{l:'Step forward',hold:.6,c:0},{l:'Lower · 2 s',to:'B',dur:2,c:1},{l:'Back knee hovers',hold:.4,c:2},{l:'Drive through front heel',to:'A',dur:1.2,e:1,c:3}],
-   cues:['Long step forward, feet hip-width like train tracks.','Drop straight down. Torso tall.','Back knee just above the floor. Front knee over the foot.','Push through the front heel to rise.'],
+ { id:'backsquat', name:'Barbell back squat', clip:'Barbell back squat', rate:.75, prop:/Barbell/, track:'Hips', amt:'deep', path:'palms', spine:1, view:'3/4',
+   plan:'Legs + Core day · motion capture · 4 × 6–10', mus:['Quads','Glutes','Core'], hi:['thigh','glute','core'],
+   S:{hi:'Stand tall',fall:'Lower',lo:'Bottom',rise:'Drive up'}, fx:'valgus', faultAt:['LeftLeg','RightLeg'], angles:['knee','hip'],
+   cues:['Bar on your upper back, hands just outside the shoulders, brace.','Break at hips and knees together, chest proud.','Hip crease just below the knee, whole foot on the floor.','Push the floor away, keep the bar over mid-foot.'],
+   mn:'Knees caving in', mf:'Under load the knees drift inward out of the hole. Drive them out and keep the weight on the whole foot.' },
+ { id:'deadlift', name:'Deadlift', clip:'Deadlift', rate:.75, prop:/Barbell/, track:'Hips', amt:'deep', path:'palms', spine:1, view:'side',
+   plan:'Legs + Core day · motion capture · hinge pattern behind the Romanian deadlift · 3 × 5–8', mus:['Hamstrings','Glutes','Lower back'], hi:['thigh','glute','low'],
+   S:{hi:'Lock out',fall:'Hinge down',lo:'Bar on the floor',rise:'Push the floor away'}, fx:'round', faultAt:['Spine2'], angles:['hip','knee'],
+   cues:['Stand tall, glutes squeezed, bar against your thighs.','Push the hips back, bar slides down the legs.','Bar over mid-foot, back flat, shoulders over the bar.','Push the floor away; hips and shoulders rise together.'],
+   mn:'Rounding the back', mf:'The spine curls to reach the bar. Keep a flat back from hips to head; lower the hips or the range instead.' },
+ { id:'lunge', name:'Alternating lunge', clip:'Lunges (alternating)', rate:.75, track:'Hips', amt:'deep', path:'Hips', view:'side',
+   plan:'Legs + Core day · motion capture · 3 × 10 each leg', mus:['Quads','Glutes'], hi:['thigh','glute'],
+   S:{hi:'Stand tall',fall:'Step and lower',lo:'Back knee hovers',rise:'Drive back up'}, fx:'lean', faultAt:['Spine'], angles:['kneeL','kneeR'],
+   cues:['Stand tall, hands on hips, core braced.','Long step, drop straight down.','Back knee just above the floor, front knee over the foot.','Push through the front heel to return.'],
    mn:'Torso collapsing forward', mf:'The chest drops toward the front knee. Stay tall, as if a string pulls your head up.' },
- { id:'press', name:'Dumbbell shoulder press', plan:'Push day · 3 × 8–12', mus:['Shoulders','Triceps'], hi:['delt','arm'], prop:'db', axis:'x', view:'front',
+ { id:'curl', name:'Dumbbell curl', clip:'Dumbbell curls', rate:.8, prop:/Dumbbell/, track:'LeftHand', amt:'high', path:'left', view:'3/4',
+   plan:'Pull day · motion capture · 3 × 10–12', mus:['Biceps','Forearms'], hi:['arm'],
+   S:{hi:'Squeeze',fall:'Lower slowly',lo:'Arms long',rise:'Curl'}, fx:'swing', faultAt:['LeftForeArm','RightForeArm','Spine'], angles:['elbow'],
+   cues:['Squeeze the biceps at the top.','Lower all the way, slowly.','Arms long, elbows pinned to your sides.','Curl up; only the forearms move.'],
+   mn:'Swinging and elbows drifting forward', mf:'The body rocks back and the elbows travel forward, so the shoulders do the work. Pin the elbows and go lighter.' },
+ { id:'pushup', name:'Push-up', clip:'Push-ups', rate:.75, track:'Spine2', amt:'deep', path:'Spine2', spine:1, view:'side', ty:.45,
+   plan:'Push day · motion capture · 3 × as many as you can with good form', mus:['Chest','Triceps','Shoulders','Core'], hi:['back','arm','core'],
+   S:{hi:'Arms long',fall:'Lower',lo:'Chest near the floor',rise:'Push'}, fx:'sag', faultAt:['Spine'], angles:['elbow','hip'],
+   cues:['Hands under shoulders, body one straight line.','Lower as one piece, elbows about 45° from the body.','Chest a fist above the floor.','Push the floor away, keep the hips in line.'],
+   mn:'Hips sagging', mf:'The lower back drops toward the floor. Squeeze glutes and brace so the body stays one straight line.' },
+ { id:'plank', name:'Plank', clip:'Plank', rate:1, track:'Spine2', amt:'const', spine:1, view:'side', ty:.4,
+   plan:'Legs + Core day · motion capture · 3 × 45 s', mus:['Core','Shoulders','Glutes'], hi:['core','glute'],
+   S:{hold:'Hold'}, fx:'sag', faultAt:['Spine'], angles:['hip'],
+   cues:['Elbows under shoulders, one line from head to heels.','Squeeze glutes, brace like taking a punch.','Breathe slowly; do not hold your breath.','Hold 30–60 s, rest, repeat.'],
+   mn:'Hips sagging', mf:'The hips drop and the lower back takes the load. Tuck the pelvis and squeeze glutes.' },
+ { id:'situp', name:'Sit-up', clip:'Sit-ups', rate:.8, track:'Head', amt:'high', path:'Head', view:'side', ty:.4,
+   plan:'Legs + Core day · motion capture · 3 × 12–15', mus:['Abs','Hip flexors'], hi:['core'],
+   S:{hi:'Top',fall:'Lower slowly',lo:'Shoulders down',rise:'Sit up'}, fx:'neck', faultAt:['Neck'], angles:['hip'],
+   cues:['Tall at the top, chest up.','Roll down slowly, one vertebra at a time.','Shoulders touch, keep tension in the abs.','Curl up with the abs, not the arms or neck.'],
+   mn:'Pulling on the neck', mf:'The chin jams into the chest and the neck does the lifting. Keep a fist of space under the chin.' },
+ { id:'swing', name:'Kettlebell swing', clip:'Kettlebell swing', rate:.85, prop:/Kettlebell/, track:'LeftHand', amt:'high', path:'palms', spine:1, view:'side',
+   plan:'Conditioning · motion capture · 4 × 15', mus:['Glutes','Hamstrings','Core'], hi:['glute','thigh','core'],
+   S:{hi:'Bell floats',fall:'Hike back',lo:'Hinge',rise:'Snap the hips'}, fx:'round', faultAt:['Spine2'], angles:['hip','knee'],
+   cues:['Arms long, bell floats to chest height, body tall.','Let the bell fall; hike it back between the legs.','Hips back, flat back, shins near vertical.','Snap the hips forward; the arms only guide the bell.'],
+   mn:'Rounding the back', mf:'The back curls as the bell swings down. Hinge from the hips and keep the chest proud.' },
+ { id:'press', name:'Dumbbell shoulder press', plan:'Push day · keyframed preview (no motion capture yet) · 3 × 8–12', mus:['Shoulders','Triceps'], hi:['delt','arm'], prop:'db', axis:'x', view:'front', path:'left',
    A:{shAbd:80,ez:100,shFlex:12},
    B:{shAbd:166,ez:14,shFlex:6},
-   fA:{lean:-14}, fB:{lean:-16}, faultAt:['spineLow'], angles:['elbow','arm'],
+   fA:{lean:-14}, fB:{lean:-16}, faultAt:['Spine'], angles:['elbow','arm'],
    phases:[{l:'Weights at shoulders',hold:.5,c:0},{l:'Press',to:'B',dur:1.1,e:1,c:1},{l:'Lock out',hold:.4,c:2},{l:'Lower · 2 s',to:'A',dur:2.2,c:3}],
    cues:['Dumbbells at ear height, forearms vertical. Ribs down.','Press up and slightly in.','Arms long overhead, biceps by your ears.','Lower under control to ear height.'],
    mn:'Arching the lower back', mf:'Leaning back turns it into an incline press and loads the spine. Squeeze glutes and keep ribs down.' },
- { id:'lateral', name:'Lateral raise', plan:'Push and Full Upper days · 4 × 12–20', mus:['Side delts'], hi:['delt'], prop:'db', axis:'z', view:'front',
+ { id:'lateral', name:'Lateral raise', plan:'Push and Full Upper days · keyframed preview (no motion capture yet) · 4 × 12–20', mus:['Side delts'], hi:['delt'], prop:'db', axis:'z', view:'front', path:'left',
    A:{shAbd:12,ez:8,shFlex:8,lean:4},
    B:{shAbd:86,ez:10,shFlex:12,lean:4},
-   fA:{lean:8}, fB:{shAbd:108,lean:-14}, faultAt:['shL','shR'], angles:['arm'],
+   fA:{lean:8}, fB:{shAbd:108,lean:-14}, faultAt:['LeftArm','RightArm'], angles:['arm'],
    phases:[{l:'Arms by your sides',hold:.4,c:0},{l:'Raise',to:'B',dur:1,e:1,c:1},{l:'Hold',hold:.3,c:2},{l:'Lower · 2 s',to:'A',dur:2,c:3}],
    cues:['Slight lean forward, soft elbows, shoulders down.','Lead with your elbows, out to the sides.','Stop at shoulder height.','Lower slowly. Do not let them drop.'],
    mn:'Swinging and going too high', mf:'Momentum and raising above the shoulders moves work to the traps. Go lighter and stop at shoulder height.' },
- { id:'curl', name:'Hammer curl', plan:'Pull day · 3 × 10–12', mus:['Biceps','Forearms'], hi:['arm'], prop:'db', axis:'z', view:'side',
-   A:{elbow:8,shAbd:4},
-   B:{elbow:136,shFlex:6,shAbd:4},
-   fB:{shFlex:36,lean:-14}, faultAt:['elL','elR','spineLow'], angles:['elbow'],
-   phases:[{l:'Arms long',hold:.4,c:0},{l:'Curl',to:'B',dur:1,e:1,c:1},{l:'Squeeze',hold:.4,c:2},{l:'Lower · 2 s',to:'A',dur:2.2,c:3}],
-   cues:['Palms facing in, elbows pinned to your sides.','Curl up. Only the forearms move.','Squeeze at the top.','Lower all the way, slowly.'],
-   mn:'Swinging and elbows drifting forward', mf:'The body rocks back and the elbows travel forward, so the shoulders do the work. Pin the elbows and go lighter.' },
- { id:'row', name:'Single-arm dumbbell row', plan:'Pull day · on a flat bench · 3 × 8–12', mus:['Lats','Upper back','Biceps'], hi:['back','arm'], prop:'db', axis:'z', view:'side', plant:'left', bench:1, single:1, spine:1,
+ { id:'row', name:'Single-arm dumbbell row', plan:'Pull day · keyframed preview (no motion capture yet) · on a flat bench · 3 × 8–12', mus:['Lats','Upper back','Biceps'], hi:['back','arm'], prop:'db', axis:'z', view:'side', plant:'left', bench:1, single:1, spine:1, path:'left',
    A:{hipL:14,kneeL:16,hipAbdL:6,hipR:6,kneeR:92,footR:-30,lean:78,hang:1,shFlexL:2,shAbdL:4,elbowL:6,shFlexR:6,head:-12},
    B:{hipL:14,kneeL:16,hipAbdL:6,hipR:6,kneeR:92,footR:-30,lean:78,hang:1,shFlexL:-62,shAbdL:10,elbowL:98,shFlexR:6,head:-12},
-   fA:{round:30,lean:66,head:6}, fB:{round:30,lean:66,head:6}, faultAt:['spineUp'], angles:['elbow','hip'],
+   fA:{round:30,lean:66,head:6}, fB:{round:30,lean:66,head:6}, faultAt:['Spine2'], angles:['elbow','hip'],
    phases:[{l:'Brace on the bench',hold:.5,c:0},{l:'Pull to your hip',to:'B',dur:1,e:1,c:1},{l:'Squeeze',hold:.5,c:2},{l:'Lower · 2 s',to:'A',dur:2,c:3}],
    cues:['Knee and hand on the bench, back flat like a table, wrist neutral.','Drive the elbow back in an arc toward your hip.','Squeeze the lat. Do not rotate the torso open.','Lower until the arm is long and the lat stretches.'],
    mn:'Rounded back', mf:'The spine curls and the shoulder rolls forward, so the arm does the work. Keep the back flat from hips to head.' }
 ];
-const ANG = { knee:['Knee',p=>180-p.kneeL], back:['Back knee',p=>180-p.kneeR], hip:['Hip',p=>180-p.hipL-p.lean], elbow:['Elbow',p=>180-p.elbowL-p.ezL], arm:['Arm',p=>p.shAbdL] };
+// angles measured on the real body (degrees at the middle joint)
+const ang3=(a,b,c)=>{const A=a.getWorldPosition(new THREE.Vector3()),B=b.getWorldPosition(new THREE.Vector3()),C=c.getWorldPosition(new THREE.Vector3());return A.sub(B).angleTo(C.sub(B))*180/Math.PI;};
+const ANG = { knee:['Knee',B=>ang3(B.LeftUpLeg,B.LeftLeg,B.LeftFoot)], kneeL:['Left knee',B=>ang3(B.LeftUpLeg,B.LeftLeg,B.LeftFoot)], kneeR:['Right knee',B=>ang3(B.RightUpLeg,B.RightLeg,B.RightFoot)],
+  hip:['Hip',B=>ang3(B.Spine2,B.LeftUpLeg,B.LeftLeg)], elbow:['Elbow',B=>ang3(B.LeftArm,B.LeftForeArm,B.LeftHand)],
+  arm:['Arm',B=>{const a=B.LeftForeArm.getWorldPosition(new THREE.Vector3()).sub(B.LeftArm.getWorldPosition(new THREE.Vector3()));const d=B.Hips.getWorldPosition(new THREE.Vector3()).sub(B.Spine2.getWorldPosition(new THREE.Vector3()));return a.angleTo(d)*180/Math.PI;}] };
+const SIDX={hi:0,fall:1,lo:2,rise:3,hold:0},SDEF={hi:'Top',fall:'Lower',lo:'Bottom',rise:'Up',hold:'Hold'};
 const SIDED = ['hip','knee','foot','shFlex','shAbd','elbow','ez'], ONE = ['lean','round','head','hipAbd','toeOut','valgus','hang'];
 function norm(p){ const o={}; for(const k of ONE)o[k]=p[k]??0; for(const k of SIDED){o[k+'L']=p[k+'L']??p[k]??0;o[k+'R']=p[k+'R']??p[k]??0;} return o; }
 const lerpP=(a,b,u)=>{const o={};for(const k in a)o[k]=a[k]+(b[k]-a[k])*u;return o;};
@@ -313,13 +336,15 @@ function makeBody(gltf,ghost){
     if(ghost){o.material=ghostMat;o.renderOrder=5;}else{for(const m of[].concat(o.material)){if(/^Skin/.test(m.name))heatMat(m);if(/Hair|Eyebrows|Eyelashes/.test(m.name)){m.alphaToCoverage=true;m.alphaTest=Math.max(m.alphaTest,.35);m.needsUpdate=true;}}}if(o.isSkinnedMesh)skel=o.skeleton;}});
   scene.add(sc);sc.updateMatrixWorld(true);
   const R={};for(const n in bones)R[n]=bones[n].getWorldPosition(new THREE.Vector3());
-  const rest={};for(const n in bones)rest[n]=bones[n].quaternion.clone();
-  return {sc,bones,R,rest,skel,hips0:R.Hips.clone()};
+  const rest={},restP={},restS={};for(const n in bones){rest[n]=bones[n].quaternion.clone();restP[n]=bones[n].position.clone();restS[n]=bones[n].scale.clone();}
+  const props=[];sc.traverse(o=>{if(o.isMesh&&/Dumbbell|Kettlebell|Barbell/.test([].concat(o.material)[0].name||'')){props.push(o);o.visible=false;}});
+  const clips=Object.fromEntries(gltf.animations.map(a=>[a.name,a]));
+  return {sc,bones,R,rest,restP,restS,skel,props,clips,samp:{},cur:null,hips0:R.Hips.clone()};
 }
 const qa=new THREE.Quaternion(),qb=new THREE.Quaternion(),va=new THREE.Vector3(),vb=new THREE.Vector3(),vc=new THREE.Vector3(),vd=new THREE.Vector3();
 function retarget(body,rig,grip){
   const {bones,rest,sc}=body,d=rig.d;
-  for(const n in rest)bones[n].quaternion.copy(rest[n]);
+  for(const n in rest){bones[n].quaternion.copy(rest[n]);bones[n].scale.copy(body.restS[n]);}
   rig.root.getWorldPosition(va);sc.position.copy(va).sub(body.hips0);sc.updateMatrixWorld(true);
   for(const [a,b] of CHAIN){const A=bones[a],B=bones[b];if(!A||!B)continue;
     A.getWorldPosition(va);B.getWorldPosition(vb);vb.sub(va).normalize();
@@ -344,7 +369,7 @@ async function useSex(x){
   body=makeBody(g,false);gbody=makeBody(g,true);
   sk=makeRig(body.R);ghost=makeRig(body.R);ghost.root.visible=false;gbody.sc.visible=false;
   scene.add(dbs.L,dbs.R);
-  blendFrom=null;blendT=1;
+  blendFrom=null;blendT=1;for(const e of EX)e.bar=0;pi=-1;
   if(!ready){ready=true;$('load')?.remove();window.__coachReady=true;}
 }
 const groupOf={thigh:['LeftUpLeg','RightUpLeg'],calf:['LeftLeg','RightLeg'],glute:['Hips'],core:['Spine','Spine1'],low:['Spine','Hips'],back:['Spine2','LeftShoulder','RightShoulder'],delt:['LeftShoulder','RightShoulder','LeftArm','RightArm'],arm:['LeftArm','RightArm','LeftForeArm','RightForeArm']};
@@ -369,13 +394,48 @@ function placeBench(){sk.kneeR.getWorldPosition(va);palmR(vb);const top=Math.min
 // back line: green when the spine is neutral, red in mistake mode
 const backMat=new THREE.MeshBasicMaterial({color:0x3ddc84,transparent:true,opacity:.9,depthTest:false});
 const back=new THREE.Mesh(new THREE.BufferGeometry(),backMat);back.renderOrder=8;scene.add(back);
-function drawBack(){const pts=[sk.root,sk.spineLow,sk.d.Spine1,sk.spineUp,sk.neck].map(g=>{const q=g===sk.root?sk.spineLow:g;const p=g.getWorldPosition(new THREE.Vector3());return p.add(new THREE.Vector3(0,0,-.15).applyQuaternion(q.getWorldQuaternion(qb)));});
+function drawBack(){const B=body.bones,Lx=lateral(),P=['Hips','Spine','Spine1','Spine2','Neck'].map(n=>B[n].getWorldPosition(new THREE.Vector3()));
+  const pts=P.map((p,k)=>{const dir=P[Math.min(4,k+1)].clone().sub(P[Math.max(0,k-1)]).normalize();return p.clone().add(new THREE.Vector3().crossVectors(Lx,dir).normalize().multiplyScalar(-.15));});
   back.geometry.dispose();back.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.012,6,false);backMat.color.set(fault?0xff4d4d:0x3ddc84);}
 const palmR=(v)=>{body.bones.RightHand.getWorldPosition(v);body.bones.RightHandMiddle1.getWorldPosition(vd);return v.lerp(vd,.55);};
 // fault rings & hand path
 const rings=[0,1,2].map(()=>{const m=new THREE.Mesh(new THREE.TorusGeometry(.1,.012,8,40),new THREE.MeshBasicMaterial({color:0xFF5A5A,transparent:true,depthTest:false}));m.renderOrder=9;m.visible=false;scene.add(m);return m;});
 const N=150,pathPos=new Float32Array(N*3),pathGeo=new THREE.BufferGeometry();pathGeo.setAttribute('position',new THREE.BufferAttribute(pathPos,3));
 const pathLine=new THREE.Line(pathGeo,new THREE.LineBasicMaterial({color:0xF2B33D,transparent:true,opacity:.85}));scene.add(pathLine);let pathN=0;
+
+// ---------- motion capture ----------
+const UP=new THREE.Vector3(0,1,0);
+function lateral(){const B=body.bones;return B.LeftArm.getWorldPosition(new THREE.Vector3()).sub(B.RightArm.getWorldPosition(new THREE.Vector3())).normalize();}
+function front(a,b,Lx){const d=b.getWorldPosition(new THREE.Vector3()).sub(a.getWorldPosition(new THREE.Vector3())).normalize();return new THREE.Vector3().crossVectors(Lx,d).normalize();}
+// turn a bone about a world axis so that its child moves the wanted way (the sign is found by testing)
+function bend(bone,child,axis,ang,want){const p0=child.getWorldPosition(new THREE.Vector3());rotW(bone,axis,ang);if(child.getWorldPosition(new THREE.Vector3()).sub(p0).dot(want)<0)rotW(bone,axis,-2*ang);}
+// the common mistakes, layered on top of the captured motion; amt follows the depth of the rep
+function applyFx(fx,amt){const B=body.bones,Lx=lateral(),k=amt;
+  if(fx==='valgus'){const F=new THREE.Vector3().crossVectors(Lx,UP).normalize();
+    for(const [S,s] of[['Left',1],['Right',-1]]){const inw=Lx.clone().multiplyScalar(-s);bend(B[S+'UpLeg'],B[S+'Leg'],F,15*D*k,inw);bend(B[S+'Leg'],B[S+'Foot'],F,19*D*k,inw.clone().negate());}}
+  else if(fx==='round'){for(const [n,c] of[['Spine1','Spine2'],['Spine2','Neck']])bend(B[n],B[c],Lx,15*D*k,front(B[n],B[c],Lx));bend(B.Neck,B.HeadTop_End,Lx,12*D*k,front(B.Neck,B.HeadTop_End,Lx));}
+  else if(fx==='lean')bend(B.Spine,B.Neck,Lx,24*D*k,front(B.Spine,B.Neck,Lx));
+  else if(fx==='swing'){bend(B.Spine,B.Neck,Lx,12*D*k,front(B.Spine,B.Neck,Lx).negate());const F=front(B.Hips,B.Neck,Lx);for(const S of['Left','Right'])bend(B[S+'Arm'],B[S+'ForeArm'],Lx,28*D*k,F);}
+  else if(fx==='sag'){const d=.1*k,h=B.Hips,w=h.getWorldPosition(new THREE.Vector3());w.y-=d;h.parent.worldToLocal(w);h.position.copy(w);h.updateMatrixWorld(true);
+    bend(B.Spine,B.Neck,Lx,Math.atan(d/.5),UP);for(const S of['Left','Right'])bend(B[S+'UpLeg'],B[S+'Foot'],Lx,Math.atan(d/.85),UP);}
+  else if(fx==='neck')bend(B.Neck,B.HeadTop_End,Lx,32*D*k,front(B.Neck,B.HeadTop_End,Lx));
+}
+// sample a clip directly onto the bones every frame (paused or playing), so the pose is always exact
+function sampler(b,clip){if(b.samp[clip.name])return b.samp[clip.name];
+  const list=[];for(const tr of clip.tracks){const pn=THREE.PropertyBinding.parseTrackName(tr.name);const node=THREE.PropertyBinding.findNode(b.sc,pn.nodeName);
+    if(node&&node.isBone&&['quaternion','position','scale'].includes(pn.propertyName))list.push({node,prop:pn.propertyName,interp:tr.createInterpolant()});}
+  return b.samp[clip.name]=list;}
+function play(b,clip,tau){for(const n in b.rest){b.bones[n].quaternion.copy(b.rest[n]);b.bones[n].position.copy(b.restP[n]);b.bones[n].scale.copy(b.restS[n]);}
+  for(const k of sampler(b,clip)){const v=k.interp.evaluate(tau);k.node[k.prop].fromArray(v);}
+  b.cur=clip;b.sc.position.set(0,0,0);b.sc.updateMatrixWorld(true);}
+// split a clip into phases (top, going down, bottom, coming up) by following one bone's height
+function analyze(e){if(e.segFor===body)return;const clip=body.clips[e.clip],n=96,ys=[],B=body.bones[e.track];
+  for(let k=0;k<n;k++){play(body,clip,clip.duration*k/n);ys.push(B.getWorldPosition(va).y);}
+  const mn=Math.min(...ys),mx=Math.max(...ys),rg=mx-mn,seg=[];
+  ys.forEach((y,k)=>{const st=rg<.04?'hold':y>mx-rg*.12?'hi':y<mn+rg*.12?'lo':ys[(k+1)%n]<y?'fall':'rise';
+    if(seg.length&&seg.at(-1).s===st)seg.at(-1).e=(k+1)/n;else seg.push({s:st,b:k/n,e:(k+1)/n});});
+  Object.assign(e,{seg,ymin:mn,yr:rg,segFor:body,bar:0});}
+function buildBar(w){$('bar').innerHTML=w.map(x=>`<i style="flex:${x}"><u></u></i>`).join('');}
 
 // ---------- pose ----------
 const v1=new THREE.Vector3(),v2=new THREE.Vector3(),v3=new THREE.Vector3();
@@ -400,32 +460,33 @@ function apply(p,ex,k0=sk){
 // ---------- state ----------
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let ex=EX[0],t=0,pi=-1,reps=0,playing=!reduce.matches,slow=false,fault=false,showPath=true,soundOn=false,glow=0,camTween=null,viewI=0;
-let blendFrom=null,blendT=1,lastPose=norm(ex.A);
+let blendFrom=null,blendT=1,lastPose=null,loops=0;
 const VIEWS={front:[0,1.3,4.5],side:[4.4,1.3,.3],'3/4':[3.15,1.65,3.15]},VN=['side','front','3/4'];
 function poses(){return{A:norm({...ex.A,...(fault?ex.fA:{})}),B:norm({...ex.B,...(fault?ex.fB:{})})};}
 const total=()=>ex.phases.reduce((s,p)=>s+(p.dur??p.hold),0);
+const norm0=norm({});
 
 let ac=null;
 function tone(f,d,type='sine',g=.06,at=0){if(!soundOn||!ac)return;const o=ac.createOscillator(),v=ac.createGain(),t0=ac.currentTime+at;o.type=type;o.frequency.value=f;v.gain.setValueAtTime(g,t0);v.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(v).connect(ac.destination);o.start(t0);o.stop(t0+d);}
 const clang=()=>{tone(196,.6,'triangle',.14);tone(588,.4,'square',.02);tone(1245,.3,'sine',.035,.01);};
 
-function setView(name,instant){const p=VIEWS[name];viewI=VN.indexOf(name);$('view').textContent='View: '+name;camTween={from:cam.position.clone(),to:new THREE.Vector3(...p),u:instant?1:0};}
+function setView(name,instant){const p=VIEWS[name],dy=(ex.ty??.98)-.98;viewI=VN.indexOf(name);$('view').textContent='View: '+name;camTween={from:cam.position.clone(),to:new THREE.Vector3(p[0],p[1]+dy*.6,p[2]),u:instant?1:0};}
 function buildUI(){
   $('chips').innerHTML=EX.map(e=>`<button class="chip" aria-pressed="${e===ex}" data-id="${e.id}">${e.name}</button>`).join('');
   $('nm').textContent=ex.name;$('plan').textContent=ex.plan;
   $('mus').innerHTML=ex.mus.map(m=>`<span>${m}</span>`).join('');
   $('steps').innerHTML=ex.cues.map(c=>`<li>${c}</li>`).join('');
   $('mn').textContent=ex.mn;$('mf').textContent=ex.mf;
-  $('bar').innerHTML=ex.phases.map(p=>`<i style="flex:${p.dur??p.hold}"><u></u></i>`).join('');
+  if(ex.phases)buildBar(ex.phases.map(p=>p.dur??p.hold));else ex.bar=0;
   $('angles').innerHTML=ex.angles.map(a=>`<div>${ANG[a][0]}<b>0°</b></div>`).join('');
 }
 function choose(id,push=true){
   const n=EX.find(e=>e.id===id)||EX[0];
-  blendFrom=lastPose;blendT=0;ex=n;t=0;pi=-1;reps=0;pathN=0;$('reps').textContent=0;
+  blendFrom=lastPose;blendT=0;ex=n;t=0;pi=-1;reps=0;loops=0;pathN=0;$('reps').textContent=0;
   buildUI();setView(ex.view);
   if(push&&location.hash!=='#'+ex.id)history.replaceState(null,'','#'+ex.id);
 }
-function setFault(on){fault=on;for(const b of[$('bad'),$('bad2')])b.setAttribute('aria-pressed',on);$('bad').textContent=on?'Show correct':'Show mistake';$('bad2').textContent=on?'Back to correct form':'Show me the mistake';blendFrom=lastPose;blendT=0;}
+function setFault(on){fault=on;for(const b of[$('bad'),$('bad2')])b.setAttribute('aria-pressed',on);$('bad').textContent=on?'Show correct':'Show mistake';$('bad2').textContent=on?'Back to correct form':'Show me the mistake';blendFrom=lastPose;blendT=0;pi=-1;}
 
 $('male').onclick=()=>useSex('male');$('female').onclick=()=>useSex('female');
 $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)choose(b.dataset.id);});
@@ -446,45 +507,64 @@ const clock=new THREE.Clock();
 function frame(){
   const dt=Math.min(clock.getDelta(),.05);
   if(playing)t+=dt*(slow?.45:1);
-  const T=total();if(t>=T){t-=T;reps++;$('reps').textContent=reps;clang();}
-  // find phase & pose
-  const P=poses();let acc=0,cur='A',i=0,u=0;
-  for(;i<ex.phases.length;i++){const ph=ex.phases[i],d=ph.dur??ph.hold;if(t<acc+d){u=(t-acc)/d;break;}acc+=d;if(ph.to)cur=ph.to;}
-  if(i>=ex.phases.length){i=ex.phases.length-1;u=1;}
-  const ph=ex.phases[i];
-  let pose=ph.to?lerpP(P[cur],P[ph.to],ease(u)):P[cur];
-  gbody.sc.visible=fault;
-  if(fault){const G={A:norm(ex.A),B:norm(ex.B)};apply(ph.to?lerpP(G[cur],G[ph.to],ease(u)):G[cur],ex,ghost);retarget(gbody,ghost,.9);}
-  if(blendT<1&&blendFrom){blendT=Math.min(1,blendT+dt*2.2);pose=lerpP(blendFrom,pose,ease(blendT));}
-  lastPose=pose;apply(pose,ex);retarget(body,sk,.9);
+  let i,u,c,eff,label,glowT;
+  if(ex.clip){
+    // motion capture: the clip drives the body; the ghost plays the clean clip in mistake mode
+    analyze(ex);if(!ex.bar){buildBar(ex.seg.map(z=>z.e-z.b));ex.bar=1;pi=-1;}
+    const clip=body.clips[ex.clip],dur=clip.duration,T=t*ex.rate,lp=Math.floor(T/dur),tau=T-lp*dur;
+    if(lp>loops){loops=lp;reps++;$('reps').textContent=reps;clang();}
+    gbody.sc.visible=fault;play(body,clip,tau);if(fault)play(gbody,clip,tau);
+    const uu=tau/dur;i=Math.max(0,ex.seg.findIndex(z=>uu>=z.b&&uu<z.e));const sg=ex.seg[i];u=(uu-sg.b)/(sg.e-sg.b);
+    c=SIDX[sg.s];eff=sg.s==='rise';label=(ex.S&&ex.S[sg.s])||SDEF[sg.s];glowT=eff?1:sg.s==='lo'?.75:.3;
+    const f=ex.yr>0?(body.bones[ex.track].getWorldPosition(va).y-ex.ymin)/ex.yr:0;
+    if(fault)applyFx(ex.fx,ex.amt==='deep'?1-f:ex.amt==='high'?f:1);
+  } else {
+    // keyframed preview: poses drive a hidden skeleton that the body follows
+    body.cur=gbody.cur=null;
+    const T=total();if(t>=T){t-=T;reps++;$('reps').textContent=reps;clang();}
+    const P=poses();let acc=0,cur='A';u=0;
+    for(i=0;i<ex.phases.length;i++){const ph=ex.phases[i],d=ph.dur??ph.hold;if(t<acc+d){u=(t-acc)/d;break;}acc+=d;if(ph.to)cur=ph.to;}
+    if(i>=ex.phases.length){i=ex.phases.length-1;u=1;}
+    const ph=ex.phases[i];
+    let pose=ph.to?lerpP(P[cur],P[ph.to],ease(u)):P[cur];
+    gbody.sc.visible=fault;
+    if(fault){const G={A:norm(ex.A),B:norm(ex.B)};apply(ph.to?lerpP(G[cur],G[ph.to],ease(u)):G[cur],ex,ghost);retarget(gbody,ghost,.9);}
+    if(blendT<1&&blendFrom&&lastPose){blendT=Math.min(1,blendT+dt*2.2);pose=lerpP(blendFrom,pose,ease(blendT));}
+    lastPose=pose;apply(pose,ex);retarget(body,sk,.9);
+    c=ph.c;eff=!!ph.e;label=ph.l;glowT=ph.e?1:ph.hold&&i===2?.75:.3;
+  }
   // UI per phase
-  if(i!==pi){pi=i;$('ph').textContent=ph.l;$('phs').textContent=(slow?'Slow-mo · ':'')+'rep '+(reps+1);
-    const cue=fault&&(ph.e||ph.hold&&i===2)?ex.mn+': '+ex.mf.split('.')[0]+'.':ex.cues[ph.c];$('cue').textContent=cue;$('cue').classList.toggle('bad',fault);
-    [...$('steps').children].forEach((li,j)=>li.classList.toggle('on',j===ph.c));
-    if(i>0)tone(ph.e?740:560,.07);}
+  if(i!==pi){pi=i;$('ph').textContent=label;$('phs').textContent=(slow?'Slow-mo · ':'')+'rep '+(reps+1);
+    const cue=fault&&(eff||c===2)?ex.mn+': '+ex.mf.split('.')[0]+'.':ex.cues[c];$('cue').textContent=cue;$('cue').classList.toggle('bad',fault);
+    [...$('steps').children].forEach((li,j)=>li.classList.toggle('on',j===c));
+    tone(eff?740:560,.07);}
   [...$('bar').children].forEach((b,j)=>{b.firstChild.style.transform=`scaleX(${j<i?1:j===i?u:0})`;});
-  const angEls=$('angles').querySelectorAll('b');ex.angles.forEach((a,j)=>{if(angEls[j])angEls[j].textContent=Math.round(ANG[a][1](pose))+'°';});
+  const angEls=$('angles').querySelectorAll('b');ex.angles.forEach((a,j)=>{if(angEls[j])angEls[j].textContent=Math.round(ANG[a][1](body.bones))+'°';});
   // muscle glow
-  glow+=((ph.e?1:ph.hold&&i===2?.75:.3)-glow)*Math.min(1,dt*5);
+  glow+=(glowT-glow)*Math.min(1,dt*5);
   hiU.value.fill(0);const names=body.skel.bones.map(b=>b.name);
-  for(const h of ex.hi)for(const n of groupOf[h]){const i=names.indexOf(n);if(i>=0)hiU.value[i]=anatU.value?.09+.05*glow:.02+.13*glow;}
-  // props
+  for(const h of ex.hi)for(const n of groupOf[h]){const k=names.indexOf(n);if(k>=0)hiU.value[k]=anatU.value?.09+.05*glow:.02+.13*glow;}
+  // props: the model's own equipment for captured clips, the drawn ones for keyframed previews
+  for(const m of body.props)m.visible=!!(ex.clip&&ex.prop&&ex.prop.test([].concat(m.material)[0].name));
+  for(const m of gbody.props)m.visible=false;
   const palm=(S,v)=>{body.bones[S+'Hand'].getWorldPosition(v);body.bones[S+'HandMiddle1'].getWorldPosition(vd);return v.lerp(vd,.55);};
   palm('Left',v1);palm('Right',v2);v3.addVectors(v1,v2).multiplyScalar(.5);
+  const own=!ex.clip;
   for(const [S,x] of[['Left','L'],['Right','R']]){const m=dbs[x];m.position.copy(S==='Left'?v1:v2);sk['hand'+x].getWorldQuaternion(m.quaternion);if(ex.axis==='z')m.rotateY(Math.PI/2);}
-  dbs.L.visible=ex.prop==='db';dbs.R.visible=ex.prop==='db'&&!ex.single;
-  bench.visible=!!ex.bench;if(bench.visible)placeBench();
+  dbs.L.visible=own&&ex.prop==='db';dbs.R.visible=own&&ex.prop==='db'&&!ex.single;
+  bench.visible=own&&!!ex.bench;if(bench.visible)placeBench();
+  barbell.visible=own&&ex.prop==='barbell';barbell.position.copy(v3);
+  goblet.visible=own&&ex.prop==='goblet';if(goblet.visible){sk.spineUp.getWorldQuaternion(goblet.quaternion);goblet.rotateZ(Math.PI/2);goblet.position.copy(v3).add(vc.set(0,-.03,.05).applyQuaternion(goblet.quaternion));}
   back.visible=!!ex.spine&&showPath;if(back.visible)drawBack();
-  barbell.visible=ex.prop==='barbell';barbell.position.copy(v3);
-  goblet.visible=ex.prop==='goblet';if(goblet.visible){sk.spineUp.getWorldQuaternion(goblet.quaternion);goblet.rotateZ(Math.PI/2);goblet.position.copy(v3).add(vc.set(0,-.03,.05).applyQuaternion(goblet.quaternion));}
   // path
-  const tip=ex.prop==='db'&&ex.id!=='lunge'?v1:v3;
+  const tip=ex.path==='palms'?v3:ex.path==='left'?v1:body.bones[ex.path||'Hips'].getWorldPosition(v2);
   if(pathN<N){pathPos.set([tip.x,tip.y,tip.z],pathN*3);pathN++;}else{pathPos.copyWithin(0,3);pathPos.set([tip.x,tip.y,tip.z],(N-1)*3);}
   pathGeo.setDrawRange(0,pathN);pathGeo.attributes.position.needsUpdate=true;pathLine.visible=showPath;
   // fault rings
   const pulse=1+.18*Math.sin(performance.now()/160);
-  rings.forEach((r,j)=>{const at=ex.faultAt[j];r.visible=fault&&!!at;if(r.visible){sk[at].getWorldPosition(r.position);r.quaternion.copy(cam.quaternion);r.scale.setScalar(pulse);}});
+  rings.forEach((r,j)=>{const at=ex.faultAt[j];r.visible=fault&&!!at;if(r.visible){body.bones[at].getWorldPosition(r.position);r.quaternion.copy(cam.quaternion);r.scale.setScalar(pulse);}});
   // camera
+  ctl.target.y+=((ex.ty??.98)-ctl.target.y)*Math.min(1,dt*4);
   if(camTween){camTween.u=Math.min(1,camTween.u+dt*1.6);cam.position.lerpVectors(camTween.from,camTween.to,ease(camTween.u));if(camTween.u>=1)camTween=null;}
   ctl.update();renderer.render(scene,cam);
   requestAnimationFrame(frame);
